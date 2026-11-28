@@ -1,0 +1,7 @@
+{
+  "name": "labtrack-v2",
+  "version": "36.0.0",
+  "private": true,
+  "description": "LabTrack lab attendance and grading. No dependencies; build with: node build.mjs",
+  "scripts": { "build": "node build.mjs", "test": "node tools/check.mjs" }
+}

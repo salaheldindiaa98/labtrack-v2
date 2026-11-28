@@ -1,0 +1,53 @@
+/* v15 hybrid roster layout: Design D identity row + synchronized Design B strip + Design A grade cells */
+.studenttable{border:1px solid var(--b);border-radius:6px;overflow:hidden;background:var(--c)}
+.studenthdr,.studentmain{display:grid;grid-template-columns:76px 132px minmax(0,1fr);align-items:stretch}
+.studenthdr{background:#e8ecf3;color:var(--t);font-size:12px;font-weight:700}
+.studenthdr>div,.studentmain>div{padding:6px 8px;border-right:1px solid var(--b)}
+.studenthdr>div:last-child,.studentmain>div:last-child{border-right:0}
+.studentgroup{border-top:1px solid var(--b);background:#fff}.studentgroup:first-of-type{border-top:0}
+.studentmain{background:#fff;min-height:46px}.studentmain .serialcell,.studentmain .idcell{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;overflow-wrap:anywhere}
+.studentmain .namecell{min-width:0;white-space:normal;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center}
+.studentmain .studentname{font-weight:700;line-height:1.2}.studentmain .rowmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:3px;color:var(--m);font-size:11px}
+.studentmain .rowmeta .badge{background:transparent;padding:0;border-radius:0;font-size:11px}.studentmain .rowmeta .badge.blue{color:#1d4ed8}.studentmain .rowmeta .badge.warn{color:#8a5b00}
+.studentdetail{border-top:1px solid var(--b);background:#f8fafc;padding:0}
+.syncstrip{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:pan-x pan-y;background:#f8fafc}
+.syncinner{display:flex;min-width:max-content;align-items:stretch}
+.attcell{flex:0 0 128px;min-height:47px;border-right:1px solid var(--b);display:grid;grid-template-columns:minmax(0,1fr) 42px;align-items:center;padding:4px 6px;gap:5px;background:#fff}
+.attcell:last-child,.gradecell:last-child{border-right:0}.attlabel{min-width:0;font-size:11px;font-weight:700;color:var(--m);line-height:1.15}.attlabel .weekdate{margin-top:2px;font-size:9px}
+.attcell .s{width:40px;height:34px;font-size:15px}.attcell .lockmini{grid-column:1/-1;padding:2px 4px;font-size:9px;width:100%;margin-top:-1px}
+.gradecell{flex:0 0 164px;min-height:64px;border-right:1px solid var(--b);padding:5px 7px;background:#fff;display:flex;flex-direction:column;justify-content:center}
+.gradecell.calc{background:#eef1f7}.gradehead{font-size:11px;font-weight:700;color:var(--m);line-height:1.15;margin-bottom:5px;white-space:normal}
+.gradecell .scorebox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}.gradecell .scorebox input{width:100%;min-width:0;height:32px;border-radius:4px;padding:4px 5px}
+.gradecell .absbtn{height:32px;border-radius:4px}.gradecell .calcvalue{font-weight:700;font-size:17px;min-height:32px;display:flex;align-items:center;justify-content:center}
+.statusinline select{max-width:210px;padding:3px 6px;font-size:11px}.scrollhint{font-size:11px;color:var(--m);margin-top:5px}
+@media(max-width:520px){.studenthdr,.studentmain{grid-template-columns:58px 104px minmax(0,1fr)}.studenthdr>div,.studentmain>div{padding:5px 4px}.studentmain .studentname{font-size:13px}.studentmain .rowmeta{gap:5px;font-size:10px}.studentmain .rowmeta .badge{font-size:10px}.attcell{flex-basis:116px}.gradecell{flex-basis:152px}.searchbar input{min-width:0;width:100%}}
+
+/* v15 visual refinement: Design-D cleanliness, no cell/header outlines */
+.studenttable{border:1px solid var(--b);border-radius:9px;overflow:hidden;background:#fff}
+.studenthdr{background:#f1f4f8;border:0}
+.studenthdr>div,.studentmain>div{border-right:0!important}
+.studenthdr>div{padding:7px 10px;color:#344054}
+.studentgroup{border-top:1px solid #e2e6ec;background:#fff}
+.studentgroup:first-of-type{border-top:0}
+.studentmain{background:#fff;min-height:48px}
+.studentmain>div{padding:8px 10px}
+.studentdetail{border-top:1px solid #edf0f4;background:#fafbfc;padding:0}
+.syncstrip{background:#fafbfc}
+.syncinner{gap:0;padding:3px 8px 5px}
+.attcell{flex:0 0 120px;min-height:58px;border:0!important;background:transparent;padding:6px 8px;column-gap:8px}
+.attcell .lockmini{background:transparent!important;color:var(--m)!important;border:0!important;border-radius:0!important;padding:1px 2px!important;width:auto!important;justify-self:start;margin-top:0;text-decoration:none}
+.attcell .s{box-shadow:none}
+.gradecell{flex:0 0 158px;min-height:68px;border:0!important;background:transparent;padding:7px 10px}
+.gradecell.calc{background:transparent}
+.gradecell+.gradecell,.attcell+.attcell{margin-left:6px}
+.gradehead{margin-bottom:6px}
+.gradecell .scorebox input{background:#fff}
+.studentmain .rowmeta{margin-top:4px}
+@media(max-width:520px){
+ .studenthdr>div,.studentmain>div{padding:6px 6px}
+ .attcell{flex-basis:112px;padding:5px 6px}
+ .gradecell{flex-basis:148px;padding:6px 7px}
+ .syncinner{padding-left:5px;padding-right:5px}
+}
+
+

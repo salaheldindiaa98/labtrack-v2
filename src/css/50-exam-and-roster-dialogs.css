@@ -1,0 +1,30 @@
+/* v30 Exam-attendance workbook dialog */
+.exam-dialog{width:min(680px,100%)!important;max-width:680px!important;padding:18px!important;max-height:92dvh!important;overflow:auto!important}
+.exam-dialog .exam-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px}
+.exam-dialog label{margin:2px 0}.exam-dialog label input,.exam-dialog label select{min-height:40px}
+.exam-dialog .exam-wide{grid-column:1/-1}.exam-dialog .exam-options{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.exam-dialog .exam-options label{font-size:14px}.exam-dialog .exam-options input{width:auto;display:inline-block;min-height:0;margin-right:5px}
+.exam-dialog .exam-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.exam-dialog .exam-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--b);background:#f4f6fa;border-radius:6px;padding:5px 6px 5px 10px;font-size:13px}
+.exam-dialog .exam-chip button{min-height:24px;padding:0 6px;background:#e9edf4;color:var(--r);font-size:15px}
+.exam-dialog .exam-preview{white-space:pre-line;background:#f4f6fa;border:1px solid var(--b);border-radius:6px;text-align:center;padding:10px;line-height:1.35;font-weight:650;font-size:12px}
+.exam-dialog .exam-status{min-height:18px;font-size:12px;color:var(--m)}
+@media(max-width:520px){.exam-dialog{padding:12px!important}.exam-dialog .exam-fields{grid-template-columns:1fr}}
+
+/* v31: non-destructive SIS roster reconciliation */
+.roster-dialog{width:min(760px,100%)!important;max-width:760px!important;max-height:92dvh!important;overflow:auto!important}
+.roster-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.roster-stat{background:#f4f6fa;border:1px solid var(--b);border-radius:6px;padding:9px 11px}
+.roster-stat b{display:block;font-size:24px;line-height:1.1}
+.roster-stat span{font-size:12px;color:var(--m)}
+.roster-group{margin:9px 0;border:1px solid var(--b);border-radius:6px;background:#fff}
+.roster-group summary{cursor:pointer;padding:9px 11px;font-weight:700;list-style:revert}
+.roster-group .roster-list{max-height:180px;overflow:auto;padding:0 11px 8px}
+.roster-person{padding:6px 0;border-top:1px solid #eef1f5;font-size:12px;overflow-wrap:anywhere}
+.roster-person small{display:block;color:var(--m)}
+.roster-dialog .roster-safe{padding:11px;background:#eff8f2;border:1px solid #b7dec4;border-radius:7px;color:#12532e;font-size:13px}
+.roster-dialog .roster-warning{padding:10px;background:#fff3cd;border:1px solid #f2d58d;border-radius:7px;color:#805400;font-size:13px}
+.roster-dialog .roster-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.roster-dialog .roster-buttons button{flex:1;min-width:130px}
+@media(max-width:520px){.roster-dialog{padding:12px!important}}
+
