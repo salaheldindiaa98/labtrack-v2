@@ -2,9 +2,10 @@
    Reads the file made by the "full student backup" export and writes settings, labs and
    students back with their ORIGINAL IDs. Same-ID records are overwritten; nothing is deleted.
    The current admins and the shared attendance week are never replaced, so you cannot lock yourself out. */
-let restoreBusy=false,restoreMsg='';
+let restoreBusy=false,restoreMsg='',restoreFileObj=null;
+function restorePicked(inp){restoreFileObj=inp.files&&inp.files[0]||null;restoreSay(restoreFileObj?'Selected file: '+restoreFileObj.name+' ('+Math.max(1,Math.round(restoreFileObj.size/1024))+' KB). Now tap Restore backup.':'')}
 function restoreSay(t){restoreMsg=t;const e=document.getElementById('restoreStatus');if(e)e.textContent=t}
-function restoreCard(){return S.admin?`<div class=card><h3>Restore from backup <span class="badge warn">Admin</span></h3><p class=m>Choose a <b>LabTrack_Backup_….json</b> file (made by the full backup export). It restores the settings, labs and students with their original IDs. Records with the same ID are overwritten; nothing else is deleted. Current admins and the shared week are kept.</p><input type=file id=restoreFile accept=".json,application/json"><p id=restoreStatus class=m>${esc(restoreMsg)}</p><button class=g onclick=restoreBackup()>Restore backup</button></div>`:''}
+function restoreCard(){return S.admin?`<div class=card><h3>Restore from backup <span class="badge warn">Admin</span></h3><p class=m>Choose a <b>LabTrack_Backup_….json</b> file (made by the full backup export). It restores the settings, labs and students with their original IDs. Records with the same ID are overwritten; nothing else is deleted. Current admins and the shared week are kept.</p><input type=file id=restoreFile onchange="restorePicked(this)"><p id=restoreStatus class=m>${esc(restoreMsg)}</p><button class=g onclick=restoreBackup()>Restore backup</button></div>`:''}
 function restoreRevive(v){
  if(Array.isArray(v))return v.map(restoreRevive);
  if(v&&typeof v==='object'){const k=Object.keys(v);
@@ -13,7 +14,7 @@ function restoreRevive(v){
  return v}
 async function restoreBackup(){
  if(!S.admin||restoreBusy)return;
- const f=document.getElementById('restoreFile')?.files?.[0];if(!f)return alert('Choose the backup .json file first.');
+ const f=restoreFileObj||document.getElementById('restoreFile')?.files?.[0];if(!f)return alert('Choose the backup .json file first.');
  if(WQ.pending.size||WQ.flight)return alert('Please wait until pending saves finish, then try again.');
  let data;try{data=JSON.parse(await f.text())}catch(e){return alert('This file could not be read as a backup (it is not valid JSON).')}
  if(!data||data.format!=='LabTrack full student backup'||!Array.isArray(data.students)||!Array.isArray(data.labs))return alert('This is not a LabTrack full backup file. Nothing was changed.');
