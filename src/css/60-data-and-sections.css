@@ -1,0 +1,31 @@
+/* v36 UI cleanup: collapsible sections, tool rows, numbered steps */
+details.sect{margin:10px 0}
+details.sect>summary{list-style:none;display:flex;flex-direction:column;gap:2px;padding:14px 16px;background:var(--c);border:1px solid var(--b);border-radius:14px;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+details.sect>summary::-webkit-details-marker{display:none}
+details.sect>summary>span{font-weight:700;font-size:16px;color:var(--t)}
+details.sect>summary>small{color:var(--m);font-size:13px}
+details.sect>summary::after{content:'›';position:absolute;right:16px;top:50%;transform:translateY(-50%) rotate(90deg);font-size:22px;color:var(--m);transition:transform .15s}
+details.sect[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:var(--p)}
+details.sect[open]>summary::after{transform:translateY(-50%) rotate(-90deg)}
+details.sect>.sectbody{border:1px solid var(--p);border-top:0;border-radius:0 0 14px 14px;background:var(--c);padding:6px 16px 14px}
+.sectbody .card{box-shadow:none;border:1px solid var(--b);margin:10px 0}
+.tool{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--b)}
+.sectbody>.tool:first-child{border-top:0}
+.tool .toolt{flex:1 1 220px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tool button{flex:0 0 auto}
+.step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--b)}
+.step:first-of-type{border-top:0}
+.step .num{flex:0 0 30px;height:30px;border-radius:50%;background:var(--p);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.step>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.step p{margin:0}
+.step label{width:100%}
+details.adv{margin-top:8px;border:1px dashed var(--b);border-radius:12px;padding:0 12px}
+details.adv>summary{padding:12px 0;font-weight:600;color:var(--m);cursor:pointer}
+.guide-row{display:flex;flex-direction:column;gap:6px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--b)}
+.guide-row:first-child{border-top:0}
+.guide-row span{color:var(--m);font-size:14px}
+.itemhint{background:#f4f6fb;border:1px solid var(--b);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--t);margin:0 0 10px}
+/* five tabs must fit a phone: tighter buttons, and sideways scroll as a safety net */
+nav{overflow-x:auto;scrollbar-width:none;gap:4px;padding:8px 8px}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 0 auto;padding:10px 9px;font-size:14px;white-space:nowrap}
