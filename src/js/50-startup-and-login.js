@@ -113,7 +113,14 @@ async function gateUser(u){loadingAccount();const ref=db.collection('instructors
 function watchOwnProfile(ref){stopProfileWatch();profileUnsub=ref.onSnapshot(d=>{if(!d.exists)return;const p={id:d.id,...d.data()},wasApproved=S.profile?.approved===true;S.profile=p;if(p.approved!==true||p.status!=='approved'){if(started)stopLive();return p.status==='rejected'?rejectedScreen():pendingScreen()}if(!started)start();else if(!wasApproved)render()},()=>{})}
 function watchInstructors(){if(S.admin&&S.tab==='ins'&&!insUnsub){insUnsub=db.collection('instructors').onSnapshot(q=>{S.instructors=q.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='ins')render()},e=>console.error(e))}else if((!S.admin||S.tab!=='ins')&&insUnsub){try{insUnsub()}catch(_){}insUnsub=null;S.instructors=[];if(S.tab==='ins')S.tab='att'}}
 function start(){if(started)return;started=1;watchWeekSession();watchDirectory();
- unsubs.push(db.doc('cfg/main').onSnapshot(d=>{if(!d.exists)return d.ref.set(defaultCfg(S.user.uid));S.cfg=d.data();gradeConfigCheck();S.admin=(S.cfg.admins||[]).includes(S.user.uid);const p={};if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;if(Object.keys(p).length)d.ref.set(p,{merge:true});applyWeekPreferences();watchInstructors();watchStudentsForView();if(directoryStatus==='missing'&&S.admin&&!directoryBootAttempted){directoryBootAttempted=true;setTimeout(()=>buildStudentDirectory(true),250)}render();checkFridayAdvance()},e=>{console.error(e);alert(e.message)}));
+ unsubs.push(db.doc('cfg/main').onSnapshot(d=>{if(!d.exists)return d.ref.set(defaultCfg(S.user.uid));S.cfg=d.data();S.admin=(S.cfg.admins||[]).includes(S.user.uid);
+  /* v36: self-repair. A settings document made by an older version may lack basic fields
+     (weeks, items...). Use safe defaults at once so no screen crashes, and save them if admin. */
+  const p={};if(!(+S.cfg.weeks>0))p.weeks=12;if(!Array.isArray(S.cfg.items)||!S.cfg.items.length)p.items=DEF.map(x=>({...x}));
+  if(!S.cfg.locked||typeof S.cfg.locked!=='object'||Array.isArray(S.cfg.locked))p.locked={};
+  if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;
+  if(Object.keys(p).length){Object.assign(S.cfg,p);if(S.admin)d.ref.set(p,{merge:true}).catch(e=>console.warn('Could not save default settings',e))}
+  gradeConfigCheck();applyWeekPreferences();watchInstructors();watchStudentsForView();if(directoryStatus==='missing'&&S.admin&&!directoryBootAttempted){directoryBootAttempted=true;setTimeout(()=>buildStudentDirectory(true),250)}render();checkFridayAdvance()},e=>{console.error(e);alert(e.message)}));
  unsubs.push(db.collection('labs').onSnapshot(q=>{S.labs=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));loadedLabs=true;if(!S.labs.find(l=>l.id===S.lab)){S.lab=S.labs[0]?.id||''}watchStudentsForView();render()}));
  watchStudentsForView()}
 
