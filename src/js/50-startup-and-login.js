@@ -56,13 +56,27 @@ service cloud.firestore {
    allow read: if approved() || admin();
    allow write: if admin() || (approved() && id != 'meta');
   }
+  // v37: tracking columns and group sets. Everyone approved reads; only admin changes.
+  match /cfg/extras {
+   allow read: if approved() || admin();
+   allow write: if admin();
+  }
+  // v37: announcements. Any approved instructor posts; admin pins; author or admin deletes.
+  match /announcements/{id} {
+   allow read: if approved() || admin();
+   allow create: if (approved() || admin()) && request.resource.data.by == request.auth.uid
+    && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+   allow update: if admin();
+   allow delete: if admin() || (approved() && resource.data.by == request.auth.uid);
+  }
   match /labs/{id} { allow read, write: if approved() || admin(); }
   match /students/{id} { allow read, write: if approved() || admin(); }
  }
 }`;
 const defaultCfg=uid=>({weeks:12,locked:{},items:DEF,admins:[uid],altLabLimit:2,absenceWarn:3});
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
-function stopLive(){stopDirectory();resetStudentListeners();clearTimeout(WQ.timer);clearTimeout(WQ.retryTimer);WQ.pending.clear();WQ.flight=null;WQ.state='idle';unsubs.splice(0).forEach(u=>{try{u()}catch(_){}});if(insUnsub){try{insUnsub()}catch(_){ }insUnsub=null}started=0;weekSessionError='';weekAdvanceError='';if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}weekSessionLoaded=false;weekSession=null;weekCycle='';weekManual=false;loadedLabs=false;loadedStudents=false;gradeCalcCache.clear();S.cfg=null;S.labs=[];S.studs=[];S.instructors=[]}
+let extrasStarted=false;
+function stopLive(){extrasStarted=false;S.extras=null;ANN.items=[];stopDirectory();resetStudentListeners();clearTimeout(WQ.timer);clearTimeout(WQ.retryTimer);WQ.pending.clear();WQ.flight=null;WQ.state='idle';unsubs.splice(0).forEach(u=>{try{u()}catch(_){}});if(insUnsub){try{insUnsub()}catch(_){ }insUnsub=null}started=0;weekSessionError='';weekAdvanceError='';if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}weekSessionLoaded=false;weekSession=null;weekCycle='';weekManual=false;loadedLabs=false;loadedStudents=false;gradeCalcCache.clear();S.cfg=null;S.labs=[];S.studs=[];S.instructors=[]}
 function stopProfileWatch(){if(profileUnsub){try{profileUnsub()}catch(_){ }profileUnsub=null}}
 async function boot(){const c=localStorage.getItem(FBC_KEY)||(CFG.apiKey&&CFG.projectId?JSON.stringify(CFG):'');
   if(!c)return setup('No Firebase project is set yet. Paste the config of your TEST Firebase project below (or edit config.js).');
@@ -120,6 +134,7 @@ function start(){if(started)return;started=1;watchWeekSession();watchDirectory()
   if(!S.cfg.locked||typeof S.cfg.locked!=='object'||Array.isArray(S.cfg.locked))p.locked={};
   if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;
   if(Object.keys(p).length){Object.assign(S.cfg,p);if(S.admin)d.ref.set(p,{merge:true}).catch(e=>console.warn('Could not save default settings',e))}
+  if(!extrasStarted){extrasStarted=true;unsubs.push(db.doc('cfg/extras').onSnapshot(x=>{S.extras=x.exists?x.data():{};if(S.tab==='track'||S.tab==='set')renderSoon()},e=>console.warn('extras',e.message)));watchAnnouncements()}
   gradeConfigCheck();applyWeekPreferences();watchInstructors();watchStudentsForView();if(directoryStatus==='missing'&&S.admin&&!directoryBootAttempted){directoryBootAttempted=true;setTimeout(()=>buildStudentDirectory(true),250)}render();checkFridayAdvance()},e=>{console.error(e);alert(e.message)}));
  unsubs.push(db.collection('labs').onSnapshot(q=>{S.labs=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));loadedLabs=true;if(!S.labs.find(l=>l.id===S.lab)){S.lab=S.labs[0]?.id||''}watchStudentsForView();render()}));
  watchStudentsForView()}

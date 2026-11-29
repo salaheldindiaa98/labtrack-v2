@@ -4,9 +4,13 @@ const LS=l=>S.studs.filter(s=>!l||s.lab===l).sort(serialCmp);
 const allBySerial=()=>[...S.studs].sort(serialCmp);
 const St=id=>db.collection('students').doc(id),Cf=()=>db.doc('cfg/main');
 const norm=x=>String(x??'').trim().toLowerCase(),labName=id=>S.labs.find(l=>l.id===id)?.name||'another lab';
-const attN=s=>rng(S.cfg.weeks).filter(w=>['P','X'].includes((s.att||{})[w])).length;
-const absN=s=>rng(S.cfg.weeks).filter(w=>(s.att||{})[w]=='A').length;
-const altN=s=>rng(S.cfg.weeks).filter(w=>(s.att||{})[w]=='X').length;
+/* v37: holiday weeks (cfg/main.holidays = [week numbers]) are ignored in every count */
+const holidayList=()=>Array.isArray(S.cfg?.holidays)?S.cfg.holidays.map(Number).filter(n=>n>0):[];
+const isHoliday=w=>holidayList().includes(+w);
+const teachWeeks=()=>rng(S.cfg?.weeks||0).filter(w=>!isHoliday(w));
+const attN=s=>teachWeeks().filter(w=>['P','X'].includes((s.att||{})[w])).length;
+const absN=s=>teachWeeks().filter(w=>(s.att||{})[w]=='A').length;
+const altN=s=>teachWeeks().filter(w=>(s.att||{})[w]=='X').length;
 const shortDate=d=>{if(!d)return'';const x=new Date(d+'T00:00:00');return isNaN(x)?d:x.toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 const studentMatch=(s,q)=>{q=norm(q);return !q||norm(s.sn).includes(q)||norm(s.sid).includes(q)||norm(s.nm).includes(q)};
 const attStudents=()=>LS(S.lab).filter(s=>studentMatch(s,S.aq));
@@ -19,7 +23,7 @@ function calc(s){gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcC
     if(mode==='none')r=null;
     else if(mode==='pen')r=Math.max(0,(+i.max||0)-b*(+i.pen||0));
     else if(mode==='bands'){const n=i.bandBasis==='attended'?p:b;r=0;for(const rule of i.bandRules||[]){if((rule.op==='<='&&n<=+rule.n)||(rule.op==='='&&n===+rule.n)||(rule.op==='>='&&n>=+rule.n)){r=+rule.grade||0;break}}}
-    else r=p/Math.max(1,S.cfg.weeks)*(+i.max||0)}
+    else r=p/Math.max(1,teachWeeks().length)*(+i.max||0)}
   else if(i.t=='grp'){let xs=(i.src||[]).map(v).filter(x=>x!==null).sort((a,b)=>b-a);
     if(xs.length){const pr=i.preset||'custom';if(pr==='highest')r=xs[0];else if(pr==='highest_half')r=xs[0]/2;
     else if(pr==='avg_all')r=xs.reduce((a,b)=>a+b,0)/xs.length;

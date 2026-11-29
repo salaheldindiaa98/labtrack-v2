@@ -25,6 +25,7 @@ async function restoreBackup(){
  try{
   const ops=[];
   if(data.config&&typeof data.config==='object'){const c={...data.config};delete c.admins;delete c.attendanceWeek;ops.push([db.doc('cfg/main'),restoreRevive(c),true])}
+  if(data.extras&&typeof data.extras==='object'&&Object.keys(data.extras).length)ops.push([db.doc('cfg/extras'),restoreRevive(data.extras),true]);
   data.labs.forEach(({id,...d})=>ops.push([db.collection('labs').doc(id),restoreRevive(d),false]));
   data.students.forEach(({id,...d})=>ops.push([db.collection('students').doc(id),restoreRevive(d),false]));
   for(let i=0;i<ops.length;i+=400){

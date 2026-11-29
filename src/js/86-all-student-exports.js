@@ -32,7 +32,7 @@ async function exAllStudentsJson(){
  if(!S.cfg||!loadedLabs)return alert('Course configuration is still loading.');
  let full;try{full=await allStudentsOnce({fresh:true})}catch(e){return alert('Could not retrieve the full roster for backup: '+e.message)}
  const snapshot={format:'LabTrack full student backup',schemaVersion:1,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),
-  config:JSON.parse(JSON.stringify(S.cfg)),
+  config:JSON.parse(JSON.stringify(S.cfg)),extras:JSON.parse(JSON.stringify(S.extras||{})),
   labs:S.labs.map(({id,...data})=>({id,...JSON.parse(JSON.stringify(data))})),
   students:full.map(({_,...data})=>({id:_,...JSON.parse(JSON.stringify(data))}))};
  const blob=new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');

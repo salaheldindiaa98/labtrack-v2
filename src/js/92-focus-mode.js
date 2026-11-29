@@ -35,6 +35,7 @@ function renderAttendanceFocus(s){const l=S.labs.find(x=>x.id===FO.lab),w=FO.w,v
 let focusSaveBusy=0;
 async function focusAttendanceSave(v){
  if(!FO||FO.type!=='att')return;
+ if(isHoliday(FO.w))return alert('This week is a holiday week. No attendance is taken.');
  if(S.cfg.locked?.[FO.w]&&!S.admin)return alert('This week is locked.');
  const current=studentById(FO.ids[FO.i]);
  if(!current)return renderFocus();

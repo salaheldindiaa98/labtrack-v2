@@ -18,6 +18,7 @@ function vSet(){const c=S.cfg,T={in:'Typed mark',att:'Attendance',grp:'Best-of /
  const desc=i=>i.t=='att'?(i.mode==='none'?'Attendance does not add a grade':i.mode==='bands'?`Attendance bands (${(i.bandRules||[]).length} rules)` :i.mode=='pen'?`max minus ${i.pen} per absence`:'attended / weeks x max'):i.t=='grp'?`${i.agg=='avg'?'average':'sum'} of ${i.top?'highest '+i.top+' of ':''}${(i.src||[]).map(nm).join(', ')}${i.mul!=1?' x '+i.mul:''}`:i.t=='sum'?(i.src||[]).map(nm).join(' + '):'';
  const weeks=`<div class=card><h3>Course settings</h3>${S.admin?'':'<p class=m>Only the admin can change grading structure and lock weeks.</p>'}
 <label>Number of weeks<input type=number min=1 max=30 ${S.admin?'':'disabled'} value="${c.weeks}" onchange="Cf().update({weeks:+this.value||12})"></label></div>
+<div class=card><h3>Holiday &amp; exam weeks</h3><p class=m>${S.admin?'Tap a week to mark it as a holiday. ':''}Holiday weeks take no attendance and are ignored in absences, warnings and the attendance grade.</p><div class=chips>${rng(+c.weeks||12).map(w=>`<button class="chip ${isHoliday(w)?'on':''}" ${S.admin?'':'disabled'} onclick="toggleHoliday(${w})">${w}</button>`).join('')}</div></div>
 <div class=card><h3>Shared attendance week (Firebase)</h3><p class=m>${currentSharedWeek()?`Current default: <b>Week ${currentSharedWeek().week}</b>. Every approved instructor receives this same default. On Friday (Cairo time), the shared default advances by one week, never past Week ${c.weeks}.`:'Not configured yet. An administrator must choose the actual current week before attendance entry is enabled.'} An instructor can visit an earlier week without changing everyone else's default; their choice is saved to their own Firebase session, and the next shared-week advance restores the new default.</p>${S.admin?sharedWeekSelector():'<span class=badge>Only the administrator can reset the default</span>'}</div>
 <div class=card><h3>Attendance policy</h3><p class=m>These two values can be adjusted by any signed-in instructor.</p>
 <label>Other-lab attendance allowance per student<input type=number min=0 max=30 value="${c.altLabLimit??2}" onchange="Cf().set({altLabLimit:Math.max(0,+this.value||0)},{merge:true})"></label>
@@ -200,3 +201,10 @@ async function exTpl(){await ensureLib('xlsx','jszip','tplOfficial');const c=S.c
 }
 boot();
 
+
+async function toggleHoliday(w){
+ if(!S.admin)return;const set=new Set(holidayList());const on=!set.has(w);
+ if(on&&!confirm('Mark Week '+w+' as a holiday / exam week?\n\nNo attendance will be taken, and any attendance already saved for this week will be ignored in counts (it is kept, not deleted).'))return;
+ on?set.add(w):set.delete(w);
+ try{await Cf().update({holidays:[...set].sort((a,b)=>a-b)})}catch(e){alert('Not saved: '+e.message)}
+}

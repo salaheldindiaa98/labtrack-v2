@@ -22,6 +22,7 @@ async function qrMarkStudent(studentId){
  if(matches.length>1){qrBeep(false);qrShow('err','Duplicate Student ID in LabTrack',null,studentId);return}
  const s=matches[0],w=S.aw,l=S.labs.find(x=>x.id===S.lab);
  if(!l){qrBeep(false);qrShow('err','No selected lab',s);return}
+ if(isHoliday(w)){qrBeep(false);qrShow('err','Holiday week: no attendance',s);return}
  if(S.cfg.locked?.[w]&&!S.admin){qrBeep(false);qrShow('err','Week is locked',s);return}
  try{
   const result=await db.runTransaction(async tx=>{

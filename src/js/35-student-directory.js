@@ -129,7 +129,7 @@ function openTab(tab){
  S.tab=tab;watchStudentsForView();render();
 }
 function selectGradeLab(lab){S.gl=lab;S.gradeAllRecords=false;S.gq='';detailScrollX=0;watchStudentsForView();render()}
-function gradeConfigCheck(){const key=JSON.stringify([S.cfg?.items,S.cfg?.weeks]);if(key!==gradeCfgFingerprint){gradeCfgFingerprint=key;gradeCalcCache.clear()}}
+function gradeConfigCheck(){const key=JSON.stringify([S.cfg?.items,S.cfg?.weeks,S.cfg?.holidays]);if(key!==gradeCfgFingerprint){gradeCfgFingerprint=key;gradeCalcCache.clear()}}
 function gradeMetricValue(s,metric){if(metric==='__total'){
  const inputs=(S.cfg.items||[]).filter(i=>i.t==='in'),scores=s.g||{};
  return Math.round(inputs.reduce((a,i)=>a+(Number.isFinite(+scores[i.k])&&scores[i.k]!==''?+scores[i.k]:0),0)*100)/100;
