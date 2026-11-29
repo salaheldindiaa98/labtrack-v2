@@ -89,7 +89,11 @@ function renderSoon(){if(FO){focusDirty=true;return}if(isSearchActive()){renderS
 /* v36: typing-safe search. Android/iOS keyboards compose text (IME); rebuilding the input
    while composing duplicates letters (AAAHHMM). So: never re-render during composition,
    route every background refresh through renderSearch(), and keep the same input node. */
-let imeComposing=false;
+let imeComposing=false,kbHidden=false;
+/* v37: Android "back" hides the keyboard but leaves the field focused. A background refresh used to
+   re-focus the field, which popped the keyboard open again. Remember when the keyboard is hidden. */
+if(window.visualViewport){let base=visualViewport.height;visualViewport.addEventListener('resize',()=>{const h=visualViewport.height;if(h>base)base=h;kbHidden=h>base-120});
+ document.addEventListener('focusin',e=>{if(e.target?.dataset?.f)kbHidden=false},true)}
 const isSearchField=el=>!!el&&(el.dataset?.f==='gq'||el.dataset?.f==='aq');
 const isSearchActive=()=>isSearchField(document.activeElement);
 document.addEventListener('compositionstart',e=>{if(isSearchField(e.target))imeComposing=true},true);
@@ -101,7 +105,7 @@ function renderSearch(){clearTimeout(searchTimer);searchTimer=setTimeout(()=>{se
   const field=active,key=field.dataset.f,ss=field.selectionStart,se=field.selectionEnd,anchor=document.createComment('live-search-input');
   field.replaceWith(anchor);render();
   const replacement=document.querySelector(`[data-f="${key}"]`);
-  if(replacement){replacement.replaceWith(field);const want=key==='gq'?S.gq:S.aq;if(field.value!==want)field.value=want;field.focus({preventScroll:true});try{if(ss!==null)field.setSelectionRange(ss,se)}catch(_){}}
+  if(replacement){replacement.replaceWith(field);const want=key==='gq'?S.gq:S.aq;if(field.value!==want)field.value=want;if(!kbHidden)field.focus({preventScroll:true});try{if(ss!==null)field.setSelectionRange(ss,se)}catch(_){}}
   else anchor.replaceWith(field);
   anchor.remove();
  }else render();},300)}
