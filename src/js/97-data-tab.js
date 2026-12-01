@@ -9,13 +9,18 @@ const toolRow=(title,desc,btn)=>`<div class=tool><div class=toolt><b>${title}</b
 function vData(){
  const admin=!!S.admin;if(!S.lab&&S.labs[0])S.lab=S.labs[0].id;
  const labOpts=S.labs.map(l=>`<option value="${esc(l.id)}" ${l.id===S.lab?'selected':''}>${esc(l.name)}</option>`).join('');
- const students=admin?`<p class=m style="margin:10px 0 0">Two simple jobs. Both are <b>safe</b>: nobody is deleted and nobody is moved back to an old lab.</p>
+ const students=admin?`<p class=m style="margin:10px 0 0">Everything here is <b>safe</b>: nobody is deleted and nobody you moved by hand is moved back.</p>
+  <div class=step style="border:0;padding-top:4px"><div><b>Update the whole student list</b>
+   <p class=m>Choose <b>all</b> lecture and lab files at once. LabTrack matches them by name (<b>Mon S1</b>, <b>Lec 2</b>), adds late students, lets you choose who to remove, follows the labs in the files and renumbers the serials. You review everything before it is saved.</p>
+   <button onclick=openUpdateList()>Update student list…</button></div></div>
+  <details class=adv><summary>Manual steps (one file at a time)</summary>
   <div class=step><span class=num>1</span><div><b>Add students to a lab</b>
    <p class=m>Choose the lab, then its SIS roster file (.xls). Only students who are <b>new</b> are added. A student you moved to another lab stays in the new lab. Students missing from the file are kept. You review everything before anything is saved.</p>
    ${S.labs.length?`<label>Lab<select onchange="S.lab=this.value">${labOpts}</select></label><input type=file id=f1 hidden accept=".xls" onchange="imp(this,0)"><button onclick="$('#f1').click()">Choose SIS file (.xls)…</button>`:'<p class=m>Create a lab first on the Attendance tab.</p>'}</div></div>
   <div class=step><span class=num>2</span><div><b>Update serial numbers from lecture files</b>
    <p class=m>Upload Lecture 1, then Lecture 2, and so on. Serial numbers follow the lecture order, and Student ID order inside each lecture. Labs, grades and attendance never change. Students added in step 1 get their serial number here.</p>
    <button onclick=openLectureSerialImport()>Upload lecture files…</button></div></div>
+  </details>
   <details class=adv><summary>Advanced tools (rarely needed)</summary>
    ${toolRow('Check enrollment with the university','Use only when the university list changed. You must upload ALL lecture files first. Students who left are archived, never deleted.','<button class=g onclick=openSISWorkspace()>Open…</button>')}
    ${toolRow('Removed students','Students you removed from the course, or that the university check archived. You can restore them here.','<button class=g onclick=openRemovedStudents()>Open…</button>')}

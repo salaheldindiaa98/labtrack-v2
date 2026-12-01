@@ -109,7 +109,7 @@ function makeSISStagePlan(all){
  for(const s of all)if(!used.has(s._)&&!s.archived&&norm(s.sid)&&!lectureById.has(norm(s.sid))){archived++;actions.push({kind:'archive',old:s})}
  return {actions,issues,added,archived,restored,moved,protectedCount,cleared,unassigned,total:lectureById.size};
 }
-let SIS_REVIEW=null;
+let SIS_REVIEW=null,SIS_ARCHIVE_PICK=null;
 async function reviewSISStage(){if(!S.admin||SIS_STAGE.busy||!SIS_STAGE.lectures.size)return;try{const all=await allStudentsOnce({fresh:true}),plan=makeSISStagePlan(all);SIS_REVIEW={plan,signature:JSON.stringify(plan.actions.map(a=>[a.kind,a.sid||a.old?.sid,a.old?._,a.old?.lab,a.old?.manualLabOverride,a.old?.archived])),lectureCount:SIS_STAGE.lectures.size};renderSISStageReview()}catch(e){alert('Review failed: '+e.message)}}
 function renderSISStageReview(){const p=SIS_REVIEW.plan;$('#modal').innerHTML=`<div class=ov><div class="card roster-dialog"><h2>Review complete SIS update</h2>
  <div class=roster-stats>${[['Enrolled in lectures',p.total],['New students',p.added],['Archive (not delete)',p.archived],['SIS lab moves',p.moved],['Manual moves protected',p.protectedCount],['Manual flags cleared',p.cleared],['Restored',p.restored],['No SIS lab',p.unassigned]].map(([a,b])=>`<div class=roster-stat><b>${b}</b><span>${a}</span></div>`).join('')}</div>
@@ -131,9 +131,12 @@ async function applySISStage(){if(!SIS_REVIEW||SIS_STAGE.busy||!S.admin)return;i
     if(a.nextLab!==old.lab){data.labMoveHistory=[...(old.labMoveHistory||[]).slice(-29),{from:old.lab,to:a.nextLab,at:timestamp,source:'SIS'}]}
     ops.push({t:'update',ref:St(old._),data});changes.push({...old,...data,_:old._})}
   }
-  for(const a of p.actions.filter(x=>x.kind==='archive')){ops.push({t:'update',ref:St(a.old._),data:{archived:true,archivedAt:timestamp}});changes.push({_:a.old._,deleted:true})}
+  const pick=SIS_ARCHIVE_PICK,arch=p.actions.filter(x=>x.kind==='archive'),doArch=arch.filter(x=>!pick||pick.has(x.old._)),keepOn=arch.filter(x=>pick&&!pick.has(x.old._));
+  for(const a of doArch){ops.push({t:'update',ref:St(a.old._),data:{archived:true,archivedAt:timestamp,sn:''}});changes.push({_:a.old._,deleted:true})}
+  /* students the admin chose to keep are numbered after everyone else */
+  keepOn.forEach((a,j)=>{const sn=String(ordered.length+j+1);ops.push({t:'update',ref:St(a.old._),data:{sn}});changes.push({...a.old,sn,_:a.old._})});
   if(el)el.textContent=`Saving ${ops.length} records. Do not close this window…`;
-  await commitOps(ops);await safelyPublishDirectory(changes);invalidateRosterCache();SIS_STAGE.lectures.clear();SIS_STAGE.labs.clear();SIS_REVIEW=null;$('#modal').innerHTML='';alert(`SIS reconciliation applied. Enrolled: ${p.total}; new: ${p.added}; archived: ${p.archived}; SIS moves: ${p.moved}; protected manual overrides: ${p.protectedCount}; cleared flags: ${p.cleared}.`);
+  await commitOps(ops);await safelyPublishDirectory(changes);invalidateRosterCache();SIS_STAGE.lectures.clear();SIS_STAGE.labs.clear();SIS_REVIEW=null;$('#modal').innerHTML='';alert(`SIS reconciliation applied. Enrolled: ${p.total}; new: ${p.added}; archived: ${doArch.length}; SIS moves: ${p.moved}; protected manual overrides: ${p.protectedCount}; cleared flags: ${p.cleared}.`);
  }catch(e){alert('Reconciliation did not complete: '+e.message+' If any batch saved before a failure, restore from backup or review the latest Firebase state before retrying.');if(el)el.textContent=e.message}
  finally{SIS_STAGE.busy=false}}
 /* v31: A SIS spreadsheet is evidence of enrollment, not authority to undo manually
