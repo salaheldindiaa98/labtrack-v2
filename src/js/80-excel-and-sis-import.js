@@ -25,11 +25,19 @@ async function withSerialLock(work){
   })}catch(e){console.warn('Serial lock release failed, will expire automatically',e)}
  }
 }
+/* v37: renumber without asking (used after removing a student). Archived students are left out. */
+async function renumberSerialsQuiet(){
+ return withSerialLock(async()=>{
+  const all=(await allStudentsOnce({fresh:true})).filter(x=>!x.archived),sorted=[...all].sort(lectureComparator),ops=[];
+  sorted.forEach((s,i)=>{if(String(s.sn||'')!==String(i+1))ops.push({t:'update',ref:St(s._),data:{sn:String(i+1)}})});
+  await commitOps(ops);const byId=new Map(all.map(x=>[x._,x]));await safelyPublishDirectory(ops.map(o=>({...byId.get(o.ref.id),...o.data})));invalidateRosterCache();return ops.length;
+ });
+}
 async function generateSerials(mode='all'){
  if(!S.admin)return alert('Only an administrator can assign course serials.');
  if(!confirm('Renumber students globally by Lecture 1, then Lecture 2, and so on, with Student IDs ascending inside each lecture? Students without a lecture are placed last. Student grades and lab assignments will not change.'))return;
  try{const changed=await withSerialLock(async()=>{
-  const all=await allStudentsOnce({fresh:true}),sorted=[...all].sort(lectureComparator),ops=[];
+  const all=(await allStudentsOnce({fresh:true})).filter(x=>!x.archived),sorted=[...all].sort(lectureComparator),ops=[];
   sorted.forEach((s,i)=>{if(String(s.sn||'')!==String(i+1))ops.push({t:'update',ref:St(s._),data:{sn:String(i+1)}})});
   await commitOps(ops);const sourceById=new Map(all.map(x=>[x._,x]));await safelyPublishDirectory(ops.map(o=>({...sourceById.get(o.ref.id),...o.data})));invalidateRosterCache();return ops.length;
  });alert(`Updated ${changed} serial numbers in lecture order.`)}catch(e){alert('Serial numbering stopped: '+e.message)}
@@ -89,7 +97,8 @@ function makeSISStagePlan(all){
  for(const [lab,v] of SIS_STAGE.labs)for(const row of v.rows){const k=norm(row.sid);if(labById.has(k))issues.push(`Student ${row.sid} occurs in multiple lab rosters`);else labById.set(k,lab)}
  const actions=[],used=new Set();let added=0,archived=0,restored=0,moved=0,protectedCount=0,cleared=0,unassigned=0;
  for(const [k,q] of lectureById){const matches=byId.get(k)||[];if(matches.length>1){issues.push(`Duplicate LabTrack ID ${q.sid}`);continue}
-  const old=matches[0],sisLab=labById.get(k)||'';if(!sisLab)unassigned++;
+  const old=matches[0];if(old&&old.excluded){used.add(old._);continue}
+  const sisLab=labById.get(k)||'';if(!sisLab)unassigned++;
   if(!old){added++;actions.push({kind:'add',sid:q.sid,name:q.nm,lecture:q.lecture,sisLab});continue}
   used.add(old._);const manual=!!old.manualLabOverride,agree=manual&&sisLab&&sisLab===old.lab;
   if(agree)cleared++;if(manual&&!agree)protectedCount++;
@@ -312,7 +321,7 @@ async function applyLectureSerials(){
  const progress=$('#lectureProgress');if(progress)progress.textContent='Locking global serial assignment…';
  try{
   const result=await withSerialLock(async()=>{
-   const latest=await allStudentsOnce({fresh:true}),plan=makeLecturePlan(job,latest);
+   const latest=(await allStudentsOnce({fresh:true})).filter(x=>!x.archived),plan=makeLecturePlan(job,latest);
    const signature=p=>JSON.stringify([
     p.matched.map(x=>`${norm(x.row.sid)}:${x.student._}:${x.student.lecture||''}`).sort(),
     p.unknown.map(x=>norm(x.sid)).sort(),

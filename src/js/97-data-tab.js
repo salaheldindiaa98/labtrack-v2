@@ -18,6 +18,7 @@ function vData(){
    <button onclick=openLectureSerialImport()>Upload lecture files…</button></div></div>
   <details class=adv><summary>Advanced tools (rarely needed)</summary>
    ${toolRow('Check enrollment with the university','Use only when the university list changed. You must upload ALL lecture files first. Students who left are archived, never deleted.','<button class=g onclick=openSISWorkspace()>Open…</button>')}
+   ${toolRow('Removed students','Students you removed from the course, or that the university check archived. You can restore them here.','<button class=g onclick=openRemovedStudents()>Open…</button>')}
    ${toolRow('Repair serial numbers','Numbers everyone again from the lecture numbers already saved. Use only if numbers look wrong or a numbering job stopped halfway.',`<button class=g onclick="generateSerials('all')">Renumber…</button>`)}
   </details>`:'<p class=m style="margin:10px 0">Only the administrator can add students or change serial numbers.</p>';
  const reports=toolRow('Attendance warnings','Students who passed the absence limit. One Excel file.','<button class=g onclick=openAttendanceWarningExport()>Export</button>')

@@ -32,3 +32,4 @@
 /* v37: search box gets its own full-width line on phones */
 .searchwide input{flex:1 1 100%;min-width:0;width:100%}
 .searchwide .searchcount{flex:1}
+.dangerzone{border-top:1px solid var(--b);margin-top:14px;padding-top:10px}
