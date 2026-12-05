@@ -8,6 +8,7 @@ const COLTYPES={check:'Checkbox (yes / no)',num:'Number (not graded)',text:'Shor
 const trVal=(s,c,w)=>{const v=(s.tr||{})[c.id];return c.freq==='week'?(v&&typeof v==='object'?v[w]:undefined):v};
 const trDone=v=>v!==undefined&&v!==null&&v!==''&&v!==false;
 const grpName=(set,n)=>n?`${set.prefix||'Group'} ${n}`:'';
+const grpTitle=(set,n)=>String(((set.titles||{})[n])||'');
 
 function vTrack(){
  if(!S.labs.length)return '<div class=card>Create a lab first on the Attendance tab.</div>';
@@ -108,11 +109,12 @@ function vGroups(){
  const set=sets.find(s=>s.id===TR.set),studs=trStudents(),by=new Map();
  studs.forEach(s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;if(!by.has(n))by.set(n,[]);by.get(n).push(s)});
  const maxN=Math.max(+set.count||0,...by.keys(),0),opts=sel=>`<option value="0" ${sel===0?'selected':''}>Unassigned</option>`+rng(maxN).map(n=>`<option value="${n}" ${sel===n?'selected':''}>${esc(grpName(set,n))}</option>`).join('');
- const card=(n,list)=>`<div class="card grpcard"><h3>${n?esc(grpName(set,n)):'Unassigned'} <span class=m>· ${list.length} in this lab</span></h3>${list.map(s=>`<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')}</span></div><select class=trin onchange="moveGroup('${esc(s._)}',this.value)">${opts(n)}</select></div>`).join('')}</div>`;
+ const card=(n,list)=>`<div class="card grpcard"><h3>${n?esc(grpName(set,n)):'Unassigned'} <span class=m>· ${list.length} in this lab</span></h3>${n&&grpTitle(set,n)?`<div class=grptitle>${esc(grpTitle(set,n))}</div>`:''}${list.map(s=>`<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')}</span></div><select class=trin onchange="moveGroup('${esc(s._)}',this.value)">${opts(n)}</select></div>`).join('')}</div>`;
  const nums=[...by.keys()].filter(n=>n>0).sort((a,b)=>a-b);
  return `<div class=card><label>Group set<select onchange="TR.set=this.value;render()">${sets.map(x=>`<option value="${esc(x.id)}" ${x.id===set.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
  <p class=m>${set.mode==='lab'?'Each lab is split into its own groups.':'Groups follow serial numbers across labs.'} Up to ${set.size} students per group, ${set.count||0} groups in total. Change a student's group with the menu beside the name.</p>
- ${S.admin?`<div class=row><button class=g onclick="groupSetModal()">+ New set</button><button class=g onclick="groupSetModal('${esc(set.id)}')">Redistribute</button><button class=g onclick="addEmptyGroup('${esc(set.id)}')">+ Empty group</button><button class=d onclick="delGroupSet('${esc(set.id)}')">Delete set</button></div>`:''}</div>`
+ <div class=row><button class=g onclick="exGroups()">Download Excel (all labs)</button></div>
+ ${S.admin?`<div class=row><button class=g onclick="groupTitlesModal('${esc(set.id)}')">Group titles</button><button class=g onclick="groupSetModal()">+ New set</button><button class=g onclick="groupSetModal('${esc(set.id)}')">Redistribute</button><button class=g onclick="addEmptyGroup('${esc(set.id)}')">+ Empty group</button><button class=d onclick="delGroupSet('${esc(set.id)}')">Delete set</button></div>`:''}</div>`
  +(by.has(0)?card(0,by.get(0)):'')+nums.map(n=>card(n,by.get(n))).join('')+(studs.length?'':'<div class=card>No students in this lab.</div>');
 }
 async function moveGroup(id,val){
@@ -170,4 +172,33 @@ async function delGroupSet(id){
  if(!S.admin)return;const set=EX().groupSets.find(x=>x.id===id);if(!set)return;
  if(!confirm('Delete the group set "'+set.name+'"?\n\nStudents keep their saved group numbers, but the set will no longer be shown.'))return;
  try{await db.doc('cfg/extras').set({groupSets:EX().groupSets.filter(x=>x.id!==id)},{merge:true})}catch(e){alert('Not deleted: '+e.message)}
+}
+
+/* ---------- v40: group titles + Excel in the university template ---------- */
+function groupTitlesModal(id){
+ if(!S.admin)return;const set=EX().groupSets.find(x=>x.id===id);if(!set)return;
+ const maxN=Math.max(+set.count||0,...Object.keys(set.titles||{}).map(Number),0);
+ $('#modal').innerHTML=`<div class=ov><div class="card roster-dialog"><h3>Titles for "${esc(set.name)}"</h3><p class=m>Give each group a title, for example its project topic. Leave a box empty for no title.</p>
+ ${rng(maxN).map(n=>`<label>${esc(grpName(set,n))}<input data-gt="${n}" maxlength=80 value="${esc(grpTitle(set,n))}" placeholder="Title"></label>`).join('')||'<p class=m>This set has no groups yet.</p>'}
+ <div class=row><button onclick="saveGroupTitles('${esc(set.id)}')">Save titles</button><button class=g onclick="$('#modal').innerHTML=''">Cancel</button></div></div></div>`;
+}
+async function saveGroupTitles(id){
+ if(!S.admin)return;const titles={};
+ document.querySelectorAll('[data-gt]').forEach(i=>{const t=i.value.trim().slice(0,80);if(t)titles[i.dataset.gt]=t});
+ const sets=EX().groupSets.map(x=>x.id===id?{...x,titles}:x);
+ try{await db.doc('cfg/extras').set({groupSets:sets},{merge:true});$('#modal').innerHTML='';render()}catch(e){alert('Not saved: '+e.message)}
+}
+async function exGroups(){
+ const set=EX().groupSets.find(x=>x.id===TR.set);if(!set)return alert('Choose a group set first.');
+ await ensureLib('xlsx');let all;try{all=(await allStudentsOnce({fresh:true})).filter(s=>!s.archived)}catch(e){return alert('Could not read the students: '+e.message)}
+ const hasTitles=Object.values(set.titles||{}).some(Boolean),wb=XLSX.utils.book_new(),used=new Set();
+ const sheetName=n=>{let b=String(n||'Lab').replace(/[\\\/?*\[\]:]/g,' ').trim().slice(0,31)||'Lab',x=b,i=2;while(used.has(x.toLowerCase())){x=b.slice(0,28)+' '+i++}used.add(x.toLowerCase());return x};
+ S.labs.forEach(l=>{
+  const list=all.filter(s=>s.lab===l.id).sort(serialCmp);if(!list.length)return;
+  const rows=[['ID','NAME','Serial','Group',...(hasTitles?['Title']:[])],...list.map(s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;return [String(s.sid||''),s.nm||'',String(s.sn||''),grpName(set,n),...(hasTitles?[n?grpTitle(set,n):'']:[])]})];
+  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:15},{wch:43},{wch:10},{wch:14},...(hasTitles?[{wch:36}]:[])];
+  XLSX.utils.book_append_sheet(wb,ws,sheetName(l.name));
+ });
+ if(!wb.SheetNames.length)return alert('There are no students to export.');
+ XLSX.writeFile(wb,'Groups_'+String(set.name).replace(/[^\w-]+/g,'_')+'.xlsx');
 }

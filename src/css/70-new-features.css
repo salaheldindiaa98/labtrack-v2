@@ -34,3 +34,4 @@
 .searchwide .searchcount{flex:1}
 .dangerzone{border-top:1px solid var(--b);margin-top:14px;padding-top:10px}
 .ullist{margin:10px 0}.ulrow{display:flex;gap:8px;align-items:center;border-top:1px solid var(--b);padding:8px 0}.ulrow select{flex:0 0 44%;max-width:44%;margin:0}.ulneed{background:#fff4f2;margin:0 -8px;padding:8px}
+.grptitle{padding:0 14px 8px;font-weight:600;color:var(--p)}
