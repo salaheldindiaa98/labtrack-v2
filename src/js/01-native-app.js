@@ -17,17 +17,24 @@ function nativeToast(text,ms=4500){
  }catch(_){}
 }
 /* v41: save the file on the phone, no Share sheet.
-   Documents is the phone's own Documents folder, which every file manager shows. If this app
-   cannot write there (Android 11 and newer block it for apps not built for it), the file goes
-   to the app's own folder and the message says where to find it. */
+   The phone's own Downloads folder is asked for first, because that is where a download
+   belongs. If this app cannot write there, the file goes to Documents instead and the
+   message says so. Either way the message names the folder the app really wrote to, taken
+   from the path the app returns, not from the folder that was requested. */
+const savedPath=(r,fallback)=>{try{
+ const raw=decodeURIComponent(String(r&&r.uri||'').replace(/^file:\/\//,''));
+ const shared=raw.match(/\/storage\/emulated\/\d+\/(.+)$/);
+ return shared?shared[1]:(raw?raw.split('/').slice(-3).join('/'):fallback);
+}catch(_){return fallback}};
 async function nativeSave(blob,name){
  const FS=nativePlug('Filesystem');
  if(!FS)throw Error('This app version cannot save files. Please install the latest app.');
  const safe=String(name||'file').replace(/[^\w.\- ]+/g,'_'),data=await blobToB64(blob);
- const tries=[['DOCUMENTS','Saved to Documents/'],['EXTERNAL','Saved in the app folder (Android/data), open it from a file manager: ']];
+ const tries=[{directory:'EXTERNAL_STORAGE',path:'Download/'+safe,fallback:'Downloads/'+safe},
+  {directory:'DOCUMENTS',path:safe,fallback:'Documents/'+safe}];
  let lastErr=null;
- for(const [directory,label] of tries){
-  try{await FS.writeFile({path:safe,data,directory,recursive:true});nativeToast(label+safe);return}
+ for(const t of tries){
+  try{const r=await FS.writeFile({path:t.path,data,directory:t.directory,recursive:true});nativeToast('Saved to '+savedPath(r,t.fallback));return}
   catch(e){lastErr=e}
  }
  throw lastErr||Error('Could not save the file.');
