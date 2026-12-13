@@ -7,7 +7,8 @@ const TR={col:'',week:0,filter:'all',q:'',view:'marks',set:''};
 const COLTYPES={check:'Checkbox (yes / no)',num:'Number (not graded)',text:'Short note / text',choice:'Dropdown choices'};
 const trVal=(s,c,w)=>{const v=(s.tr||{})[c.id];return c.freq==='week'?(v&&typeof v==='object'?v[w]:undefined):v};
 const trDone=v=>v!==undefined&&v!==null&&v!==''&&v!==false;
-const grpName=(set,n)=>n?`${set.prefix||'Group'} ${n}`:'';
+/* v41: a group can be renamed, so its name is set.labels[number] when one is set. */
+const grpName=(set,n)=>n?(((set.labels||{})[n])||`${set.prefix||'Group'} ${n}`):'';
 const grpTitle=(set,n)=>String(((set.titles||{})[n])||'');
 
 function vTrack(){
@@ -101,21 +102,69 @@ async function delTrackCol(id){
  try{await db.doc('cfg/extras').set({columns:EX().columns.filter(x=>x.id!==id)},{merge:true});trackColsModal()}catch(e){alert('Not removed: '+e.message)}
 }
 
-/* ---------- groups ---------- */
+/* ---------- groups ----------
+   v41: a set is one project ("Project 1 groups", "Project 2 groups"). Every set keeps its own
+   numbers on each student as grp.<setId>, so a new set never touches an older one. */
 function vGroups(){
  const sets=EX().groupSets;
  if(!sets.length)return `<div class=card><h3>Project groups</h3><p class=m>Split students into groups for a project. LabTrack distributes them for you, by lab or by serial number, and you can move any student afterwards.</p>${S.admin?'<button onclick="groupSetModal()">+ New group set</button>':'<p class=m>Ask the admin to create a group set.</p>'}</div>`;
  if(!sets.some(s=>s.id===TR.set))TR.set=sets[0].id;
- const set=sets.find(s=>s.id===TR.set),studs=trStudents(),by=new Map();
- studs.forEach(s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;if(!by.has(n))by.set(n,[]);by.get(n).push(s)});
- const maxN=Math.max(+set.count||0,...by.keys(),0),opts=sel=>`<option value="0" ${sel===0?'selected':''}>Unassigned</option>`+rng(maxN).map(n=>`<option value="${n}" ${sel===n?'selected':''}>${esc(grpName(set,n))}</option>`).join('');
- const card=(n,list)=>`<div class="card grpcard"><h3>${n?esc(grpName(set,n)):'Unassigned'} <span class=m>· ${list.length} in this lab</span></h3>${n&&grpTitle(set,n)?`<div class=grptitle>${esc(grpTitle(set,n))}</div>`:''}${list.map(s=>`<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')}</span></div><select class=trin onchange="moveGroup('${esc(s._)}',this.value)">${opts(n)}</select></div>`).join('')}</div>`;
- const nums=[...by.keys()].filter(n=>n>0).sort((a,b)=>a-b);
- return `<div class=card><label>Group set<select onchange="TR.set=this.value;render()">${sets.map(x=>`<option value="${esc(x.id)}" ${x.id===set.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+ const set=sets.find(s=>s.id===TR.set);
+ return `<div class=card><label>Group set<select onchange="TR.set=this.value;TR.gq='';render()">${sets.map(x=>`<option value="${esc(x.id)}" ${x.id===set.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+ <input class=trsearch data-f=gq placeholder="Find a student by name, ID or serial to see their group" value="${esc(TR.gq)}" oninput="TR.gq=this.value;document.getElementById('grpBody').innerHTML=grpBodyHtml()">
  <p class=m>${set.mode==='lab'?'Each lab is split into its own groups.':'Groups follow serial numbers across labs.'} Up to ${set.size} students per group, ${set.count||0} groups in total. Change a student's group with the menu beside the name.</p>
  <div class=row><button class=g onclick="exGroups()">Download Excel (all labs)</button></div>
- ${S.admin?`<div class=row><button class=g onclick="groupTitlesModal('${esc(set.id)}')">Group titles</button><button class=g onclick="groupSetModal()">+ New set</button><button class=g onclick="groupSetModal('${esc(set.id)}')">Redistribute</button><button class=g onclick="addEmptyGroup('${esc(set.id)}')">+ Empty group</button><button class=d onclick="delGroupSet('${esc(set.id)}')">Delete set</button></div>`:''}</div>`
- +(by.has(0)?card(0,by.get(0)):'')+nums.map(n=>card(n,by.get(n))).join('')+(studs.length?'':'<div class=card>No students in this lab.</div>');
+ ${S.admin?`<div class=row><button class=g onclick="groupTitlesModal('${esc(set.id)}')">Group titles</button><button class=g onclick="groupSetModal()">+ New group set</button><button class=g onclick="groupSetModal('${esc(set.id)}')">Redistribute</button><button class=g onclick="addEmptyGroup('${esc(set.id)}')">+ Empty group</button><button class=d onclick="delGroupSet('${esc(set.id)}')">Delete set</button></div>`:''}</div>
+ <div id=grpBody>${grpBodyHtml()}</div>`;
+}
+function grpBodyHtml(){
+ const set=EX().groupSets.find(s=>s.id===TR.set);if(!set)return '';
+ const studs=trStudents(),q=String(TR.gq||'').trim(),by=new Map();
+ studs.forEach(s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;if(!by.has(n))by.set(n,[]);by.get(n).push(s)});
+ const maxN=Math.max(+set.count||0,...by.keys(),0),opts=sel=>`<option value="0" ${sel===0?'selected':''}>Unassigned</option>`+rng(maxN).map(n=>`<option value="${n}" ${sel===n?'selected':''}>${esc(grpName(set,n))}</option>`).join('');
+ const card=(n,list)=>`<div class="card grpcard"><h3>${n?esc(grpName(set,n)):'Unassigned'} <span class=m>· ${list.length} in this lab</span></h3>${n&&grpTitle(set,n)?`<div class=grptitle>${esc(grpTitle(set,n))}</div>`:''}${n&&S.admin?`<div class=row style="margin:0 0 8px"><button class=g onclick="groupEditModal('${esc(set.id)}',${n})">Rename or renumber</button></div>`:''}${list.map(s=>`<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')}</span></div><select class=trin onchange="moveGroup('${esc(s._)}',this.value)">${opts(n)}</select></div>`).join('')}</div>`;
+ if(q){
+  const hits=studs.filter(s=>studentMatch(s,q)).sort(serialCmp);
+  const row=s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;return `<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')}</span></div><b style="white-space:nowrap">${n?esc(grpName(set,n)):'Unassigned'}</b></div>`};
+  return `<div class="card grpcard"><h3>Search result <span class=m>· ${hits.length} in this lab</span></h3>${hits.length?hits.map(row).join(''):'<p class=m style="padding:12px">No student in this lab matches.</p>'}<div class=row><button class=g onclick="grpSearchAllLabs()">Search every lab</button></div><div id=grpSearchAll></div></div>`;
+ }
+ const nums=[...by.keys()].filter(n=>n>0).sort((a,b)=>a-b);
+ return (by.has(0)?card(0,by.get(0)):'')+nums.map(n=>card(n,by.get(n))).join('')+(studs.length?'':'<div class=card>No students in this lab.</div>');
+}
+async function grpSearchAllLabs(){
+ const set=EX().groupSets.find(s=>s.id===TR.set),box=document.getElementById('grpSearchAll'),q=String(TR.gq||'').trim();
+ if(!set||!box||!q)return;
+ box.innerHTML='<p class=m style="padding:12px">Reading every lab…</p>';
+ let all;try{all=(await allStudentsOnce({fresh:true})).filter(s=>!s.archived)}catch(e){box.innerHTML='<p class=e style="padding:12px">Could not read the students: '+esc(e.message)+'</p>';return}
+ const hits=all.filter(s=>studentMatch(s,q)).sort(serialCmp);
+ box.innerHTML=hits.length?hits.map(s=>{const n=Math.trunc(+(s.grp||{})[set.id])||0;return `<div class=trrow><div class=trname><b>${esc(s.nm||'Unnamed student')}</b><span class=m>${esc(s.sn||'—')} · ${esc(s.sid||'—')} · ${esc(labName(s.lab))}</span></div><b style="white-space:nowrap">${n?esc(grpName(set,n)):'Unassigned'}</b></div>`}).join(''):'<p class=m style="padding:12px">No student matches in any lab.</p>';
+}
+/* v41: rename a group and/or move it to another number. */
+function groupEditModal(id,n){
+ if(!S.admin)return;const set=EX().groupSets.find(x=>x.id===id);if(!set)return;
+ $('#modal').innerHTML=`<div class=ov><div class=card><h3>Rename or renumber a group</h3>
+ <label>Group name<input id=ge_name maxlength=40 value="${esc(grpName(set,n))}" placeholder="${esc((set.prefix||'Group')+' '+n)}"></label>
+ <label>Group number<input id=ge_num type=number min=1 max=999 inputmode=numeric value="${n}"></label>
+ <p class=itemhint>Changing the number moves every student in this group to the new number. If that number is already used, the two groups become one.</p>
+ <div class=row><button onclick="saveGroupEdit('${esc(set.id)}',${n})">Save</button><button class=g onclick="$('#modal').innerHTML=''">Cancel</button></div></div></div>`;
+}
+async function saveGroupEdit(id,n){
+ if(!S.admin)return;const set=EX().groupSets.find(x=>x.id===id);if(!set)return;
+ const name=$('#ge_name').value.trim().slice(0,40),num=Math.trunc(+$('#ge_num').value)||0;
+ if(!(num>=1&&num<=999))return alert('Choose a group number between 1 and 999.');
+ if(WQ.pending.size||WQ.flight)return alert('Please wait for pending saves to finish, then try again.');
+ let all;try{all=(await allStudentsOnce({fresh:true})).filter(s=>!s.archived)}catch(e){return alert('Could not read the students: '+e.message)}
+ const moving=all.filter(s=>(Math.trunc(+(s.grp||{})[id])||0)===n),taken=all.some(s=>(Math.trunc(+(s.grp||{})[id])||0)===num);
+ if(num!==n&&!confirm('Move the '+moving.length+' student'+(moving.length===1?'':'s')+' in '+grpName(set,n)+' to number '+num+'?'+(taken?'\n\nNumber '+num+' is already used: the two groups become one.':'')))return;
+ try{
+  for(let i=0;i<moving.length;i+=400){const b=db.batch();moving.slice(i,i+400).forEach(s=>b.update(St(s._),{['grp.'+id]:num}));await b.commit()}
+  const base=(set.prefix||'Group')+' '+num,labels={...(set.labels||{})};
+  delete labels[n];delete labels[num];
+  if(name&&name!==base)labels[num]=name;
+  const sets=EX().groupSets.map(x=>x.id===id?{...x,labels,count:Math.max(+x.count||0,num)}:x);
+  await db.doc('cfg/extras').set({groupSets:sets},{merge:true});
+  $('#modal').innerHTML='';render();
+ }catch(e){alert('Stopped: '+e.message+'\n\nSome students may already be moved. It is safe to try again.')}
 }
 async function moveGroup(id,val){
  const set=EX().groupSets.find(x=>x.id===TR.set);if(!set)return;const n=Math.trunc(+val)||0;
@@ -134,13 +183,13 @@ function distributeGroups(studs,mode,size){
 function groupSetModal(editId){
  if(!S.admin)return;const set=editId?EX().groupSets.find(x=>x.id===editId):null;
  $('#modal').innerHTML=`<div class=ov><div class=card><h3>${set?'Redistribute':'New'} group set</h3>
- <label>Name<input id=gs_n maxlength=40 value="${esc(set?set.name:'Project groups')}" ${set?'disabled':''}></label>
+ <label>Name<input id=gs_n maxlength=40 value="${esc(set?set.name:'Project groups')}" placeholder="Project 2 groups" ${set?'disabled':''}></label>
  <label>Group label<input id=gs_p maxlength=20 value="${esc(set?set.prefix||'Group':'Group')}" ${set?'disabled':''}></label>
  <p class=m style="margin:8px 0 4px">How should students be distributed?</p>
  <label class=ck><input type=radio name=gs_m value=lab ${!set||set.mode==='lab'?'checked':''}> Keep each lab together: every lab is split into its own groups</label>
  <label class=ck><input type=radio name=gs_m value=serial ${set&&set.mode==='serial'?'checked':''}> By serial number: consecutive serials form a group, labs are ignored</label>
  <label>Students per group (maximum)<input id=gs_s type=number min=1 max=50 value="${set?set.size:4}"></label>
- <p class=itemhint>Groups are balanced, so you never get one lonely student. You can move students between groups afterwards.${set?' <b>Redistributing replaces the current groups of this set, including hand moves.</b>':''}</p>
+ <p class=itemhint>Groups are balanced, so you never get one lonely student. You can move students between groups afterwards.${set?' <b>Redistributing replaces the current groups of this set, including hand moves.</b>':' A new set is a separate project with its own group numbers: the groups in your other sets stay exactly as they are.'}</p>
  <div class=row><button onclick="saveGroupSet('${set?esc(set.id):''}')">${set?'Redistribute':'Create and distribute'}</button><button class=g onclick="$('#modal').innerHTML=''">Cancel</button></div></div></div>`;
 }
 async function saveGroupSet(editId){

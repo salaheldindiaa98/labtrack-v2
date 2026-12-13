@@ -5,7 +5,7 @@ function openAttendanceWarningExport(){
  if(typeof XLSX==='undefined')return alert('Excel export library is unavailable. Please reconnect and reload LabTrack.');
  const thr=Math.max(0,Number(S.cfg.absenceWarn)||0);
  $('#modal').innerHTML=`<div class=ov><div class="card" role=dialog aria-modal=true aria-label="Export attendance warnings" style="width:min(540px,100%);max-height:90dvh;overflow:auto">
- <h2>Export attendance warnings</h2><p class=m>The report includes students with <b>more than ${thr} recorded absence${thr===1?'':'s'}</b>, matching LabTrack's existing warning rule. Visiting attendance is not counted as an absence.</p>
+ <h2>Export attendance warnings</h2><p class=m>The report includes students with <b>more than ${thr} recorded absence${thr===1?'':'s'}</b>, matching LabTrack's existing warning rule.</p>
  <label>Which labs?<select id=warn_scope><option value=all>All labs</option>${S.lab?'<option value=current>Current lab only ('+esc(labName(S.lab))+')</option>':''}</select></label>
  <label class=ck style="margin:12px 0"><input id=warn_weeks type=checkbox checked> Include Week 1–${Number(S.cfg.weeks)||12} attendance columns</label>
  <p class=m>Excel contains a <b>Warnings</b> sheet and a <b>Summary by lab</b> sheet. Student ID and serial number are saved as text so leading zeros are preserved. Full data is fetched from Firebase only when exporting all labs.</p>
@@ -15,7 +15,8 @@ function openAttendanceWarningExport(){
 function warningReportRows(students,threshold,includeWeeks){
  const maxWeeks=Math.max(1,Math.min(999,Number(S.cfg.weeks)||12));
  const extraWeeks=includeWeeks?rng(maxWeeks).map(w=>'Week '+w):[];
- const header=['Lab','Serial','Student ID','Student name','Academic status','Absences','Above threshold','Absent weeks','Absent dates','Attended (incl. visits)','Visiting sessions',...extraWeeks];
+ /* v41: the report no longer shows visiting information. */
+ const header=['Lab','Serial','Student ID','Student name','Academic status','Absences','Above threshold','Absent weeks','Absent dates','Attended',...extraWeeks];
  const labTitle=id=>S.labs.find(l=>l.id===id)?.name||'Unassigned';
  const datesByLab=new Map(S.labs.map(l=>[l.id,l.dates||{}]));
  const ordered=[...students].sort((a,b)=>labTitle(a.lab).localeCompare(labTitle(b.lab),undefined,{numeric:true})||serialCmp(a,b));
@@ -24,7 +25,7 @@ function warningReportRows(students,threshold,includeWeeks){
   const absenceWeeks=rng(maxWeeks).filter(w=>(s.att||{})[w]==='A');
   const dateObj=datesByLab.get(s.lab)||{};
   const dates=absenceWeeks.map(w=>dateObj[w]||'').filter(Boolean);
-  return [labTitle(s.lab),String(s.sn??''),String(s.sid??''),String(s.nm??''),String(s.st??''),absenceWeeks.length,absenceWeeks.length-threshold,absenceWeeks.map(w=>'W'+w).join(', '),dates.join(', '),attN(s),altN(s),...(includeWeeks?rng(maxWeeks).map(w=>({P:'Present',A:'Absent',X:'Visiting'}[(s.att||{})[w]]||'')):[])];
+  return [labTitle(s.lab),String(s.sn??''),String(s.sid??''),String(s.nm??''),String(s.st??''),absenceWeeks.length,absenceWeeks.length-threshold,absenceWeeks.map(w=>'W'+w).join(', '),dates.join(', '),attN(s),...(includeWeeks?rng(maxWeeks).map(w=>({P:'Present',A:'Absent',X:'Present'}[(s.att||{})[w]]||'')):[])];
  });
  const report=[['LabTrack · Attendance Warning Report'],['Warning threshold',threshold,'Included when absences exceed threshold'],['Generated (Cairo)',cairoYmd(),'Scope: '+(document.getElementById('warn_scope')?.value==='current'?labTitle(S.lab):'All labs')],['Warned students',warn.length],header,...entries];
  const labs=[...S.labs.map(l=>({id:l.id,name:l.name})),...(!ordered.some(s=>!S.labs.some(l=>l.id===s.lab))?[]:[{id:null,name:'Unassigned'}])];
@@ -52,7 +53,7 @@ async function downloadAttendanceWarnings(){await ensureLib('xlsx');
   const result=warningReportRows(students,threshold,includeWeeks);
   const wb=XLSX.utils.book_new();
   const ws=XLSX.utils.aoa_to_sheet(result.report);
-  ws['!cols']=[{wch:23},{wch:13},{wch:23},{wch:39},{wch:19},{wch:13},{wch:18},{wch:23},{wch:35},{wch:21},{wch:19},...Array(includeWeeks?Math.max(1,Math.min(999,+S.cfg.weeks||12)):0).fill({wch:12})];
+  ws['!cols']=[{wch:23},{wch:13},{wch:23},{wch:39},{wch:19},{wch:13},{wch:18},{wch:23},{wch:35},{wch:21},...Array(includeWeeks?Math.max(1,Math.min(999,+S.cfg.weeks||12)):0).fill({wch:12})];
   ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:4,c:0},e:{r:Math.max(4,result.report.length-1),c:result.header.length-1}})};
   // Explicitly retain text identifiers, including leading zeros.
   for(let r=5;r<result.report.length;r++)for(const col of ['B','C']){const c=ws[col+(r+1)];if(c){c.t='s';c.v=String(c.v??'');c.z='@'}}

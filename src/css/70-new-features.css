@@ -35,3 +35,6 @@
 .dangerzone{border-top:1px solid var(--b);margin-top:14px;padding-top:10px}
 .ullist{margin:10px 0}.ulrow{display:flex;gap:8px;align-items:center;border-top:1px solid var(--b);padding:8px 0}.ulrow select{flex:0 0 44%;max-width:44%;margin:0}.ulneed{background:#fff4f2;margin:0 -8px;padding:8px}
 .grptitle{padding:0 14px 8px;font-weight:600;color:var(--p)}
+/* v41: the short "saved" message in the Android app. */
+#nativeToast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);max-width:min(420px,86vw);background:#14213d;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;z-index:9999}
+#nativeToast.on{opacity:1;transform:translate(-50%,0)}

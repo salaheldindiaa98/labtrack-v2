@@ -29,6 +29,7 @@ function vData(){
  const reports=toolRow('Attendance warnings','Students who passed the absence limit. One Excel file.','<button class=g onclick=openAttendanceWarningExport()>Export</button>')
   +toolRow('Exam attendance sheets','Printable exam attendance sheets, lab by lab.','<button class=g onclick=openExamAttendanceExport()>Export</button>')
   +toolRow('All students','Every student from every lab with attendance, scores and notes. Excel.','<button class=g onclick=exAllStudentsExcel()>Export</button>')
+  +toolRow('Attendance only','One row per student, one column per week. Attendance only: no grades, no visiting, no status. Excel.','<button class=g onclick=exAttendanceOnly()>Export</button>')
   +toolRow('Compact roster','Only serial, ID, name and lab. Excel.','<button class=g onclick=downloadCompactDirectory()>Export</button>')
   +`<p class=m style="margin:6px 0 0">Per-lab files: use <b>Export lab</b> on the Attendance tab and the export buttons on the Grades tab.</p>`;
  const backup=toolRow('JSON backup','A complete copy of settings, labs and students. Keep it safe. You can restore it below.','<button class=g onclick=exAllStudentsJson()>Download</button>')+restoreCard();
