@@ -39,7 +39,7 @@ function restoreAttendanceCell(id,w,live,cfg){
 }
 async function mark(id,w,cur){
  if(blockWeekLocked(w))return;
- const who=S.studs.find(s=>s._===id);if(who&&blockAttendanceControl(who.lab))return;
+ const who=S.studs.find(s=>s._===id),labId=S.lab;if(who&&blockAttendanceControl(labId))return;
  if(isHoliday(w))return alert('Week '+w+' is a holiday week. No attendance is taken.');
  if(cur==='X'&&!confirm('This student attended another lab this week. Remove that visiting attendance?'))return;
  const n=cur===''?'P':cur==='P'?'A':'';
@@ -47,7 +47,7 @@ async function mark(id,w,cur){
   const result=await db.runTransaction(async tx=>{
    const ref=St(id),snap=await tx.get(ref);if(!snap.exists)throw new Error('Student no longer exists.');
    const cfgSnap=await tx.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},live=snap.data(),current=(live.att||{})[w]||'';
-   const blocked=attendanceWriteLockMessage(cfg,w,who?.lab||S.lab);
+   const blocked=attendanceWriteLockMessage(cfg,w,labId);
    if(blocked)return {blocked,live,cfg};
    if(current!==cur)throw new Error('Another instructor changed this attendance mark. Refresh and review the latest status before trying again.');
    tx.update(ref,{['att.'+w]:n===''?FV():n,['alt.'+w]:FV()});return {saved:true};
