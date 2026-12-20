@@ -128,7 +128,10 @@ function openTab(tab){
  if(tab==='gr'&&!S.gradeLabInitialized){S.gl=S.lab;S.gradeLabInitialized=true}
  S.tab=tab;watchStudentsForView();render();
 }
-function selectGradeLab(lab){S.gl=lab;S.gradeAllRecords=false;S.gq='';detailScrollX=0;watchStudentsForView();render()}
+/* v43.1: "All labs" in Grades means the whole roster. It used to leave the list empty
+   until something was typed in the search box, because the all-labs path only ever held
+   the students a search had found. Choosing All labs now loads every record again. */
+function selectGradeLab(lab){S.gl=lab;S.gradeAllRecords=!lab;S.gq='';detailScrollX=0;watchStudentsForView();render()}
 function gradeConfigCheck(){const key=JSON.stringify([S.cfg?.items,S.cfg?.weeks,S.cfg?.holidays]);if(key!==gradeCfgFingerprint){gradeCfgFingerprint=key;gradeCalcCache.clear()}}
 function gradeMetricValue(s,metric){if(metric==='__total'){
  const inputs=(S.cfg.items||[]).filter(i=>i.t==='in'),scores=s.g||{};
