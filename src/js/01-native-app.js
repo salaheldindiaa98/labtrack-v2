@@ -68,3 +68,64 @@ if(NATIVE)window.addEventListener('load',()=>{
   nativePlug('App').minimizeApp?.();
  })}catch(_){}
 });
+
+/* ---------- v44.1: a new version reaches the app by itself ----------
+   The Android app is a shell around this site, so every release is live the moment it is
+   published and no new APK is needed. What delayed it was the phone: a browser may keep a
+   page for ten minutes, so the app could open the build it had saved minutes earlier. The
+   service worker now revalidates every app file (sw.js), and this check reads version.json,
+   which is never cached, so the app can see a newer build and move to it.
+   On a cold start it reloads straight away. If something is in progress - a dialog open,
+   typing, marks waiting to save - it shows a small bar to tap instead of losing the work. */
+const UPDATE_MAX_RELOADS=2,UPDATE_MIN_GAP=60000;
+let updateChecking=false,updateLastCheck=0;
+function updateReload(build){
+ let n=0;try{n=Number(sessionStorage.getItem('labtrack-update-reloads')||0)}catch(_){}
+ if(n>=UPDATE_MAX_RELOADS)return false;
+ try{sessionStorage.setItem('labtrack-update-reloads',String(n+1))}catch(_){}
+ try{const u=new URL(location.href);u.searchParams.set('v',String(build||Date.now()));location.replace(u.toString())}catch(_){location.reload()}
+ return true;
+}
+function updateBusy(){
+ try{
+  const open=id=>{const el=document.getElementById(id);return !!(el&&el.innerHTML.trim())};
+  if(open('modal')||open('studentmodal'))return true;
+  if(document.querySelector('.authwrap'))return true;
+  const a=document.activeElement;
+  if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return true;
+  if(typeof WQ!=='undefined'&&WQ&&WQ.pending&&WQ.pending.size)return true;
+ }catch(_){}
+ return false;
+}
+function updateBar(build){
+ if(document.getElementById('updateBar'))return;
+ try{
+  const el=document.createElement('div');el.id='updateBar';
+  el.innerHTML='<span>New version available</span><button type="button">Update</button>';
+  el.querySelector('button').addEventListener('click',()=>updateReload(build));
+  document.body.appendChild(el);
+ }catch(_){}
+}
+async function checkForUpdate(force){
+ if(updateChecking)return;
+ if(!force&&Date.now()-updateLastCheck<UPDATE_MIN_GAP)return;
+ if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+ updateChecking=true;updateLastCheck=Date.now();
+ try{
+  const r=await fetch('./version.json?t='+Date.now(),{cache:'no-store'});
+  if(!r||!r.ok)return;
+  const info=await r.json();
+  if(!info||!info.version||info.version===APP_VERSION)return;
+  if(updateBusy())updateBar(info.build);else updateReload(info.build);
+ }catch(_){}
+ finally{updateChecking=false}
+}
+function updateCheckSoon(ms,force){
+ clearTimeout(updateCheckSoon.t);
+ updateCheckSoon.t=setTimeout(()=>checkForUpdate(force),ms);
+}
+addEventListener('load',()=>updateCheckSoon(3000,true));
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible')updateCheckSoon(1500,false);
+});
+try{window.Capacitor?.Plugins?.App?.addListener?.('resume',()=>updateCheckSoon(1500,false))}catch(_){}

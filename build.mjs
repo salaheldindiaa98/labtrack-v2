@@ -29,6 +29,10 @@ writeFileSync(join(out, 'config.js'), read(join(src, 'config.js')));
 writeFileSync(join(out, 'sw.js'), stamp(read(join(src, 'sw.js'))));
 writeFileSync(join(out, 'index.html'), stamp(read(join(src, 'head.html')).replace('__BODY__', read(join(src, 'body.html')).trim())));
 if (existsSync(join(root, 'public'))) cpSync(join(root, 'public'), out, { recursive: true });
+// 3. The version the app can check without trusting a cached page: version.json is
+//    fetched with cache: no-store by the update check in src/js/01-native-app.js.
+const version = (js.match(/APP_VERSION='([^']+)'/) || [])[1] || '';
+writeFileSync(join(out, 'version.json'), JSON.stringify({ version, build: hash }) + '\n');
 writeFileSync(join(out, '.nojekyll'), '');
 
 console.log(`Built LabTrack  build=${hash}  app.js=${(js.length / 1024).toFixed(0)} KB (templates load later)  css=${(css.length / 1024).toFixed(0)} KB`);

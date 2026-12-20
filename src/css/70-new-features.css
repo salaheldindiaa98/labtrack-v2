@@ -80,3 +80,7 @@
 .attcontrolnote{background:#eef2ff;border-color:#c7d2fe;color:#1e3a8a;font-size:13px;margin:10px 0 0;border-radius:12px;padding:10px 12px}
 @media(max-width:520px){.accbtn{min-width:0;padding:8px 10px;font-size:13px}.accstate{font-size:11px}.accsect .lockrow{gap:6px}}
 .att-h5-actions button[disabled],.att-h5-session button[disabled],.lockrow button[disabled]{opacity:.45;cursor:not-allowed}
+
+/* v44.1: the "new version" bar. Same dark header colour as the app, above the safe area. */
+#updateBar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--t);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:14px}
+#updateBar button{padding:7px 14px;border-radius:9px;background:#f4c95d;color:var(--t);font-weight:700;font-size:14px}
