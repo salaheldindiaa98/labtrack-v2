@@ -73,7 +73,7 @@ service cloud.firestore {
   match /students/{id} { allow read, write: if approved() || admin(); }
  }
 }`;
-const defaultCfg=uid=>({weeks:12,locked:{},gradeLocks:{},items:DEF,admins:[uid],altLabLimit:2,absenceWarn:3});
+const defaultCfg=uid=>({weeks:12,locked:{},gradeLocks:{},weekLocks:{},attControl:{},items:DEF,admins:[uid],altLabLimit:2,absenceWarn:3});
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
 let extrasStarted=false;
 function stopLive(){extrasStarted=false;S.extras=null;ANN.items=[];stopDirectory();resetStudentListeners();clearTimeout(WQ.timer);clearTimeout(WQ.retryTimer);WQ.pending.clear();WQ.flight=null;WQ.state='idle';unsubs.splice(0).forEach(u=>{try{u()}catch(_){}});if(insUnsub){try{insUnsub()}catch(_){ }insUnsub=null}started=0;weekSessionError='';weekAdvanceError='';if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}weekSessionLoaded=false;weekSession=null;weekCycle='';weekManual=false;loadedLabs=false;loadedStudents=false;gradeCalcCache.clear();S.cfg=null;S.labs=[];S.studs=[];S.instructors=[]}
@@ -125,7 +125,13 @@ async function gateUser(u){loadingAccount();const ref=db.collection('instructors
  return S.profile.status==='rejected'?rejectedScreen():pendingScreen()
  }catch(e){console.error(e);$('#app').innerHTML=`<div class=authwrap><div class="card authcard accountstate"><div class=ico>⚠</div><h2>Account check failed</h2><p class=e>${esc(friendlyAuth(e))}</p><p class=m>If you just upgraded LabTrack, publish the current Firestore security rules from the admin Settings page.</p><button class=g onclick="auth.signOut()">Sign out</button></div></div>`}}
 function watchOwnProfile(ref){stopProfileWatch();profileUnsub=ref.onSnapshot(d=>{if(!d.exists)return;const p={id:d.id,...d.data()},wasApproved=S.profile?.approved===true;S.profile=p;if(p.approved!==true||p.status!=='approved'){if(started)stopLive();return p.status==='rejected'?rejectedScreen():pendingScreen()}if(!started)start();else if(!wasApproved)render()},()=>{})}
-function watchInstructors(){if(S.admin&&S.tab==='ins'&&!insUnsub){insUnsub=db.collection('instructors').onSnapshot(q=>{S.instructors=q.docs.map(d=>({id:d.id,...d.data()}));if(S.tab==='ins')render()},e=>console.error(e))}else if((!S.admin||S.tab!=='ins')&&insUnsub){try{insUnsub()}catch(_){}insUnsub=null;S.instructors=[];if(S.tab==='ins')S.tab='att'}}
+/* v44: the admin keeps the instructor list live on every tab, because the Access tab and
+   the lock notices on Attendance and Grades name the people a lock is open to. Other
+   instructors never read it (the database rules only allow the admin to list it). */
+function watchInstructors(){
+ if(S.admin&&!insUnsub){insUnsub=db.collection('instructors').onSnapshot(q=>{S.instructors=q.docs.map(d=>({id:d.id,...d.data()}));if(['ins','access','att','gr'].includes(S.tab))render()},e=>console.error(e))}
+ else if(!S.admin&&insUnsub){try{insUnsub()}catch(_){}insUnsub=null;S.instructors=[];if(S.tab==='ins'||S.tab==='access')S.tab='att'}
+}
 function start(){if(started)return;started=1;watchWeekSession();watchDirectory();
  unsubs.push(db.doc('cfg/main').onSnapshot(d=>{if(!d.exists)return d.ref.set(defaultCfg(S.user.uid));S.cfg=d.data();S.admin=(S.cfg.admins||[]).includes(S.user.uid);
   /* v36: self-repair. A settings document made by an older version may lack basic fields
@@ -133,6 +139,8 @@ function start(){if(started)return;started=1;watchWeekSession();watchDirectory()
   const p={};if(!(+S.cfg.weeks>0))p.weeks=12;if(!Array.isArray(S.cfg.items)||!S.cfg.items.length)p.items=DEF.map(x=>({...x}));
   if(!S.cfg.locked||typeof S.cfg.locked!=='object'||Array.isArray(S.cfg.locked))p.locked={};
   if(!S.cfg.gradeLocks||typeof S.cfg.gradeLocks!=='object'||Array.isArray(S.cfg.gradeLocks))p.gradeLocks={};
+  if(!S.cfg.weekLocks||typeof S.cfg.weekLocks!=='object'||Array.isArray(S.cfg.weekLocks))p.weekLocks={};
+  if(!S.cfg.attControl||typeof S.cfg.attControl!=='object'||Array.isArray(S.cfg.attControl))p.attControl={};
   if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;
   if(Object.keys(p).length){Object.assign(S.cfg,p);if(S.admin)d.ref.set(p,{merge:true}).catch(e=>console.warn('Could not save default settings',e))}
   if(!extrasStarted){extrasStarted=true;unsubs.push(db.doc('cfg/extras').onSnapshot(x=>{S.extras=x.exists?x.data():{};if(S.tab==='track'||S.tab==='set')renderSoon()},e=>console.warn('extras',e.message)));watchAnnouncements()}

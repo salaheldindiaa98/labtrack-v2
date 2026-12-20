@@ -37,30 +37,52 @@ function calc(s){gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcC
  it.forEach(i=>v(i.k));if(s._)gradeCalcCache.set(s._,m);return m}
 
 
-/* ---------- v43: grading item locks ----------
-   A lock closes one grading item for one lab (for example Practical exam 1 in Lab A).
-   While it is locked nobody can add or change a score in that item, and the grades that
-   were already saved stay exactly as they are. Only the admin can lock or unlock.
-   Stored in cfg/main.gradeLocks[labId][itemKey] = {at, by, byName}. */
-const gradeLockMap=()=>{const m=S.cfg?.gradeLocks;return m&&typeof m==='object'&&!Array.isArray(m)?m:{}};
+/* ---------- v44: access and permissions ----------
+   Three things can be closed. All of them live in cfg/main, which only the admin can write:
+     gradeLocks[labId][itemKey] = {at, by, byName, openTo:[uid,...]}  one grading item in one lab
+     weekLocks[week]            = {at, by, byName, openTo:[uid,...]}  one attendance week
+     attControl[labId]          = {at, by, byName, openTo:[uid,...]}  who takes attendance in a lab
+   For a lock, openTo lists the instructors who may still change it; an empty or missing
+   list means nobody can, and every mark already saved stays exactly as it is. For
+   attControl the list works the other way round: empty means every instructor, a list
+   means only those people. Locks never touch saved data, they only refuse new writes. */
+const cfgMap=k=>{const m=S.cfg?.[k];return m&&typeof m==='object'&&!Array.isArray(m)?m:{}};
+const gradeLockMap=()=>cfgMap('gradeLocks'),weekLockMap=()=>cfgMap('weekLocks'),attControlMap=()=>cfgMap('attControl');
+const lockOpenTo=lk=>Array.isArray(lk?.openTo)?lk.openTo.filter(Boolean):[];
+const lockAllows=(lk,uid)=>{uid=uid||S.user?.uid;return !!lk&&!!uid&&lockOpenTo(lk).includes(uid)};
 function gradeLockInfo(labId,itemKey){if(!labId||!itemKey)return null;const m=gradeLockMap()[labId];if(!m||typeof m!=='object')return null;const v=m[itemKey];if(!v)return null;return typeof v==='object'?v:{}}
-function gradeLockedFor(labId,itemKey){return !!gradeLockInfo(labId,itemKey)}
+const gradeLockedFor=(labId,itemKey)=>!!gradeLockInfo(labId,itemKey);
+const gradeLockBlocksMe=(labId,itemKey)=>{const lk=gradeLockInfo(labId,itemKey);return !!lk&&!lockAllows(lk)};
 function lockedItemsInLab(labId){const m=gradeLockMap()[labId];return m&&typeof m==='object'?Object.keys(m).filter(k=>m[k]):[]}
-function gradeLockDay(lk){try{const t=lk?.at?.toDate?lk.at.toDate():(lk?.at?new Date(lk.at):null);return t&&!isNaN(t)?t.toLocaleDateString():''}catch(_){return''}}
-function gradeLockMessage(labId,itemKey){const lk=gradeLockInfo(labId,itemKey),n=S.cfg?.items?.find(x=>x.k===itemKey)?.n||'This item',day=gradeLockDay(lk),who=lk?.byName||'';
- return `${n} is locked for ${labName(labId)}${day?' since '+day:''}${who?' by '+who:''}. Nobody can add or change a grade in it. Only the admin can unlock it.`}
-function blockGradeLocked(labId,itemKey){if(!labId||!gradeLockedFor(labId,itemKey))return false;alert(gradeLockMessage(labId,itemKey));return true}
-async function toggleGradeLock(labId,itemKey){
- const item=S.cfg?.items?.find(x=>x.k===itemKey);if(!item||!labId)return;
- if(!S.admin)return alert('Only the admin can lock or unlock a grading item.');
- if(gradeLockedFor(labId,itemKey)){
-  if(!confirm(`Unlock ${item.n} for ${labName(labId)}?\n\nInstructors will be able to add and change grades in ${item.n} again.`))return;
-  const rest={...gradeLockMap()[labId]};delete rest[itemKey];
-  const upd={['gradeLocks.'+labId+'.'+itemKey]:FV()};
-  if(!Object.keys(rest).length)upd['gradeLocks.'+labId]=FV();
-  try{await Cf().update(upd);noteSave('saved','Unlocked '+item.n)}catch(e){alert('Could not unlock '+item.n+': '+e.message)}
- }else{
-  if(!confirm(`Lock ${item.n} for ${labName(labId)}?\n\nAfter this, nobody can add or change a grade in ${item.n} for this lab. The grades already saved stay exactly as they are. Only you can unlock it again.`))return;
-  try{await Cf().update({['gradeLocks.'+labId+'.'+itemKey]:{at:ts(),by:S.user.uid,byName:S.profile?.name||S.user?.email||''}});noteSave('saved','Locked '+item.n)}catch(e){alert('Could not lock '+item.n+': '+e.message)}
- }
+function weekLockInfo(w){const k=String(+w||'');if(!k)return null;const m=weekLockMap();if(m[k])return typeof m[k]==='object'?m[k]:{};if(S.cfg?.locked?.[k]===true)return {openTo:[]};return null}
+const weekLockedFor=w=>!!weekLockInfo(w);
+const weekLockBlocksMe=w=>{const lk=weekLockInfo(w);return !!lk&&!lockAllows(lk)};
+function attControlInfo(labId){if(!labId)return null;const v=attControlMap()[labId];if(!v)return null;return typeof v==='object'?v:{}}
+const attendanceControllers=labId=>lockOpenTo(attControlInfo(labId));
+const attendanceControlOpen=labId=>{const list=attendanceControllers(labId);return !list.length||list.includes(S.user?.uid)};
+const attendanceControlBlocksMe=labId=>!attendanceControlOpen(labId);
+const lockDay=lk=>{try{const t=lk?.at?.toDate?lk.at.toDate():(lk?.at?new Date(lk.at):null);return t&&!isNaN(t)?t.toLocaleDateString():''}catch(_){return''}};
+const gradeLockDay=lockDay;
+const instrName=uid=>{const p=(S.instructors||[]).find(x=>x.id===uid);return p?(p.name||p.email||''):''};
+const instrNames=list=>list.map(u=>instrName(u)||'a removed account').join(', ');
+function gradeLockMessage(labId,itemKey){
+ const lk=gradeLockInfo(labId,itemKey),n=S.cfg?.items?.find(x=>x.k===itemKey)?.n||'This item',day=lockDay(lk),who=lk?.byName||'',list=lockOpenTo(lk);
+ const when=`${n} is locked for ${labName(labId)}${day?' since '+day:''}${who?' by '+who:''}.`;
+ if(!list.length)return `${when} Nobody can add or change a grade in it. Only the admin can unlock it.`;
+ return S.admin?`${when} Only ${instrNames(list)} can add or change a grade in it. You can change this in the Access tab.`
+  :`${when} Only the instructors the admin chose can add or change a grade in it.`;
 }
+function weekLockMessage(w){const lk=weekLockInfo(w),day=lockDay(lk),who=lk?.byName||'',list=lockOpenTo(lk);
+ const when=`Week ${w} is locked${day?' since '+day:''}${who?' by '+who:''}.`;
+ if(!list.length)return `${when} Nobody can take or change attendance in it. Only the admin can unlock it.`;
+ return S.admin?`${when} Only ${instrNames(list)} can take or change attendance in it. You can change this in the Access tab.`
+  :`${when} Only the instructors the admin chose can take or change attendance in it.`;
+}
+function attendanceControlMessage(labId){
+ const list=attendanceControllers(labId);
+ return S.admin?`Attendance for ${labName(labId)} is limited to ${instrNames(list)}. You can change this in the Access tab.`
+  :`Attendance for ${labName(labId)} is limited to chosen instructors. You can see this lab, but you cannot take or change its attendance.`;
+}
+function blockGradeLocked(labId,itemKey){if(!labId||!gradeLockBlocksMe(labId,itemKey))return false;alert(gradeLockMessage(labId,itemKey));return true}
+function blockWeekLocked(w){if(!weekLockBlocksMe(w))return false;alert(weekLockMessage(w));return true}
+function blockAttendanceControl(labId){if(!attendanceControlBlocksMe(labId))return false;alert(attendanceControlMessage(labId));return true}

@@ -78,7 +78,7 @@ function umBuildPlan(students){
    else{const s=hits[0],prev=out.seen.get(norm(sid));
     if(prev!==undefined&&prev!==val)row.kind='invalid',row.why='ID repeated in the file with a different mark';
     else if(prev!==undefined)return;
-    else if(gradeLockedFor(s.lab,k)){out.seen.set(norm(sid),val);row.kind='locked';row.student=s;row.val=val;row.why=labName(s.lab)}
+    else if(gradeLockBlocksMe(s.lab,k)){out.seen.set(norm(sid),val);row.kind='locked';row.student=s;row.val=val;row.why=labName(s.lab)}
     else{out.seen.set(norm(sid),val);const old=(s.g||{})[k];row.student=s;row.val=val;row.old=old;
      row.kind=(old===undefined||old===''||old===null)?'new':String(old)===String(val)?'same':'change'}}
   }
@@ -119,7 +119,7 @@ async function umApply(){
    const todo=r.kind==='new'||(r.kind==='change'&&UM.pick.has(r.student._));if(!todo)continue;
    const fs=fresh.get(r.student._);
    /* v43: skip anything whose grading item was locked after the preview. */
-   if(gradeLockedFor(fs?.lab||r.student.lab,k)){skipped++;continue}
+   if(gradeLockBlocksMe(fs?.lab||r.student.lab,k)){skipped++;continue}
    const cur=(fs?.g||{})[k];
    /* skip if someone else changed this mark after the preview */
    if(String(cur??'')!==String(r.old??'')){skipped++;continue}
