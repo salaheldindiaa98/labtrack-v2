@@ -137,17 +137,27 @@ function gradeMetricValue(s,metric){if(metric==='__total'){
 let gradeLookupToken=0,gradeLookupDocs=[],gradeLookupBusy=false,gradeLookupError='';
 async function gradeGlobalLookup(){
  const token=++gradeLookupToken,q=String(S.gq||'').trim();gradeLookupDocs=[];gradeLookupError='';
- if(S.gl||S.gradeAllRecords||!q||!directoryReady){renderSoon();return}
- const hits=directorySearch(q).slice(0,40);gradeLookupBusy=true;
- try{const docs=await Promise.all(hits.map(x=>St(x._).get()));if(token!==gradeLookupToken)return;
- gradeLookupDocs=docs.filter(d=>d.exists&&!d.data().archived).map(d=>({_:d.id,...d.data()}));syncStudentView();}
- catch(e){if(token===gradeLookupToken)gradeLookupError=e.message}
+ if(S.gl||S.gradeAllRecords||!q||!directoryReady){gradeLookupBusy=false;renderSoon();return}
+ const ids=directorySearch(q).slice(0,40).map(x=>x._);
+ if(!ids.length){gradeLookupBusy=false;syncStudentView();return}
+ gradeLookupBusy=true;
+ try{
+  /* v42: read the matching students ten at a time instead of one document read per student.
+     Searching used to fire up to 40 separate Firestore reads on every pause in typing. */
+  const chunks=[];for(let i=0;i<ids.length;i+=10)chunks.push(ids.slice(i,i+10));
+  const snaps=await Promise.all(chunks.map(c=>db.collection('students').where(firebase.firestore.FieldPath.documentId(),'in',c).get()));
+  if(token!==gradeLookupToken)return;
+  const byId=new Map();for(const snap of snaps)for(const d of snap.docs)byId.set(d.id,d);
+  gradeLookupDocs=ids.map(id=>byId.get(id)).filter(d=>d&&d.exists&&!d.data().archived).map(d=>({_:d.id,...d.data()}));syncStudentView();
+ }catch(e){if(token===gradeLookupToken)gradeLookupError=e.message}
  finally{if(token===gradeLookupToken){gradeLookupBusy=false;renderSoon()}}
 }
 let gradeLookupTimer=0;
-function gradeSearchInput(v){S.gq=v;clearTimeout(gradeLookupTimer);gradeLookupToken++;gradeLookupDocs=[];gradeLookupBusy=!!v;syncStudentView();
- if(!S.gl&&!S.gradeAllRecords&&v.trim())gradeLookupTimer=setTimeout(gradeGlobalLookup,220);
- renderSearch();}
+function gradeSearchInput(v){S.gq=v;clearTimeout(gradeLookupTimer);gradeLookupToken++;gradeLookupDocs=[];
+ const lookup=!S.gl&&!S.gradeAllRecords&&!!String(v).trim();
+ gradeLookupBusy=lookup;syncStudentView();
+ if(lookup)gradeLookupTimer=setTimeout(gradeGlobalLookup,220);
+}
 function enableAllGradeRecords(){S.gradeAllRecords=true;watchStudentsForView();render()}
 function gradeFiltered(){const q=S.gq||'',status=S.gstatus||'',metric=S.gmetric||'',min=String(S.gmin??'').trim(),max=String(S.gmax??'').trim();
  return (S.gl||S.gradeAllRecords?focusList(S.gl):gradeLookupDocs).filter(s=>!s.archived&&studentMatch(s,q)&&(!status||(s.st||SL[0])===status)&&(!(metric||min!==''||max!=='')||(()=>{

@@ -21,7 +21,13 @@ function resetStudentListeners(){
 function watchStudentsForView(){
  if(!started||!S.user||!S.cfg||!weekSessionLoaded||!loadedLabs||!S.labs.length)return;
  const all=(S.tab==='gr'&&!S.gl&&S.gradeAllRecords===true),target=S.tab==='gr'?(S.gl||''):S.lab;
- if(!all&&!target){if(studentUnsub){studentUnsub();studentUnsub=null}studentScope='directory';primaryDocs=[];loadedStudents=true;syncStudentView();return;}
+ if(!all&&!target){
+  /* v42: reset only when the scope actually changes. This used to run on every call and
+     syncStudentView() schedules a render, so render() -> watchStudentsForView() -> render
+     looped forever (the grading screen rebuilt itself ~14 times a second). */
+  if(studentScope!=='directory'){if(studentUnsub){studentUnsub();studentUnsub=null}studentScope='directory';primaryDocs=[];loadedStudents=true;syncStudentView();}
+  return;
+ }
  const key=all?'all':`lab:${target}`;
  if(studentScope!==key){
   if(studentUnsub){studentUnsub();studentUnsub=null}
