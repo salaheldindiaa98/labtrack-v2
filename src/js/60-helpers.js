@@ -37,23 +37,54 @@ function calc(s){gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcC
  it.forEach(i=>v(i.k));if(s._)gradeCalcCache.set(s._,m);return m}
 
 
-/* ---------- v44: access and permissions ----------
+/* ---------- v45: access and permissions ----------
    Three things can be closed. All of them live in cfg/main, which only the admin can write:
-     gradeLocks[labId][itemKey] = {at, by, byName, openTo:[uid,...]}  one grading item in one lab
-     weekLocks[week]            = {at, by, byName, openTo:[uid,...]}  one attendance week
+     gradeLocks[itemKey]        = {at, by, byName, openTo:[uid,...]}  one grading item, every lab
+     weekLocks[week]            = {at, by, byName, openTo:[uid,...]}  one attendance week, every lab
      attControl[labId]          = {at, by, byName, openTo:[uid,...]}  who takes attendance in a lab
    For a lock, openTo lists the instructors who may still change it; an empty or missing
    list means nobody can, and every mark already saved stays exactly as it is. For
    attControl the list works the other way round: empty means every instructor, a list
    means only those people. Locks never touch saved data, they only refuse new writes. */
 const cfgMap=k=>{const m=S.cfg?.[k];return m&&typeof m==='object'&&!Array.isArray(m)?m:{}};
-const gradeLockMap=()=>cfgMap('gradeLocks'),weekLockMap=()=>cfgMap('weekLocks'),attControlMap=()=>cfgMap('attControl');
+const weekLockMap=()=>cfgMap('weekLocks'),attControlMap=()=>cfgMap('attControl');
 const lockOpenTo=lk=>Array.isArray(lk?.openTo)?lk.openTo.filter(Boolean):[];
 const lockAllows=(lk,uid)=>{uid=uid||S.user?.uid;return !!lk&&!!uid&&lockOpenTo(lk).includes(uid)};
-function gradeLockInfo(labId,itemKey){if(!labId||!itemKey)return null;const m=gradeLockMap()[labId];if(!m||typeof m!=='object')return null;const v=m[itemKey];if(!v)return null;return typeof v==='object'?v:{}}
-const gradeLockedFor=(labId,itemKey)=>!!gradeLockInfo(labId,itemKey);
-const gradeLockBlocksMe=(labId,itemKey)=>{const lk=gradeLockInfo(labId,itemKey);return !!lk&&!lockAllows(lk)};
-function lockedItemsInLab(labId){const m=gradeLockMap()[labId];return m&&typeof m==='object'?Object.keys(m).filter(k=>m[k]):[]}
+/* v45: one lock covers a grading item in every lab. Builds before v45 saved one lock per lab
+   (gradeLocks[labId][itemKey]). Both shapes are read here, so a lock he made earlier still
+   closes the item everywhere: closed wins over open, and the chosen people are joined. */
+const isLockRec=v=>!!v&&typeof v==='object'&&!Array.isArray(v)&&('openTo'in v||'at'in v||'by'in v||'byName'in v);
+function gradeLocksFrom(raw){
+ const out={};let legacy=false;
+ for(const [k,v] of Object.entries(raw||{})){
+  if(!v||typeof v!=='object'||Array.isArray(v))continue;
+  if(isLockRec(v)){if(!out[k])out[k]=v;continue}
+  const subs=Object.entries(v).filter(([,x])=>isLockRec(x));
+  if(!subs.length)continue;
+  legacy=true;
+  for(const [ik,lk] of subs){
+   const cur=out[ik];
+   if(!cur){out[ik]=lk;continue}
+   const a=lockOpenTo(cur),b=lockOpenTo(lk);
+   out[ik]={at:cur.at||lk.at,by:cur.by||lk.by,byName:cur.byName||lk.byName,openTo:a.length&&b.length?[...new Set([...a,...b])]:[]};
+  }
+ }
+ return {map:out,legacy};
+}
+const gradeLockFlat=()=>gradeLocksFrom(cfgMap('gradeLocks')).map;
+/* the per-lab keys an older build wrote, so a save can remove them in the same write */
+const legacyGradeLockKeys=()=>Object.entries(cfgMap('gradeLocks')).filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v)&&!isLockRec(v)&&Object.values(v).some(isLockRec)).map(([k])=>k);
+function gradeLockInfo(itemKey){if(!itemKey)return null;const v=gradeLockFlat()[itemKey];if(!v)return null;return typeof v==='object'?v:{}}
+const gradeLockedFor=itemKey=>!!gradeLockInfo(itemKey);
+const gradeLockBlocksMe=itemKey=>{const lk=gradeLockInfo(itemKey);return !!lk&&!lockAllows(lk)};
+/* v45: once, for the admin, rewrite locks saved per lab as one course-wide setting. */
+let glMigrated=false;
+function migrateGradeLocks(){
+ if(glMigrated||!S.admin||!db||!S.cfg)return;
+ const {map,legacy}=gradeLocksFrom(cfgMap('gradeLocks'));
+ glMigrated=true;if(!legacy)return;
+ db.doc('cfg/main').update({gradeLocks:map}).catch(e=>{glMigrated=false;console.warn('Could not move the grading locks to the course-wide setting',e.message)});
+}
 function weekLockInfo(w){const k=String(+w||'');if(!k)return null;const m=weekLockMap();if(m[k])return typeof m[k]==='object'?m[k]:{};if(S.cfg?.locked?.[k]===true)return {openTo:[]};return null}
 const weekLockedFor=w=>!!weekLockInfo(w);
 const weekLockBlocksMe=w=>{const lk=weekLockInfo(w);return !!lk&&!lockAllows(lk)};
@@ -65,9 +96,9 @@ const lockDay=lk=>{try{const t=lk?.at?.toDate?lk.at.toDate():(lk?.at?new Date(lk
 const gradeLockDay=lockDay;
 const instrName=uid=>{const p=(S.instructors||[]).find(x=>x.id===uid);return p?(p.name||p.email||''):''};
 const instrNames=list=>list.map(u=>instrName(u)||'a removed account').join(', ');
-function gradeLockMessage(labId,itemKey){
- const lk=gradeLockInfo(labId,itemKey),n=S.cfg?.items?.find(x=>x.k===itemKey)?.n||'This item',day=lockDay(lk),who=lk?.byName||'',list=lockOpenTo(lk);
- const when=`${n} is locked for ${labName(labId)}${day?' since '+day:''}${who?' by '+who:''}.`;
+function gradeLockMessage(itemKey){
+ const lk=gradeLockInfo(itemKey),n=S.cfg?.items?.find(x=>x.k===itemKey)?.n||'This item',day=lockDay(lk),who=lk?.byName||'',list=lockOpenTo(lk);
+ const when=`${n} is locked for every lab${day?' since '+day:''}${who?' by '+who:''}.`;
  if(!list.length)return `${when} Nobody can add or change a grade in it. Only the admin can unlock it.`;
  return S.admin?`${when} Only ${instrNames(list)} can add or change a grade in it. You can change this in the Access tab.`
   :`${when} Only the instructors the admin chose can add or change a grade in it.`;
@@ -83,6 +114,6 @@ function attendanceControlMessage(labId){
  return S.admin?`Attendance for ${labName(labId)} is limited to ${instrNames(list)}. You can change this in the Access tab.`
   :`Attendance for ${labName(labId)} is limited to chosen instructors. You can see this lab, but you cannot take or change its attendance.`;
 }
-function blockGradeLocked(labId,itemKey){if(!labId||!gradeLockBlocksMe(labId,itemKey))return false;alert(gradeLockMessage(labId,itemKey));return true}
+function blockGradeLocked(itemKey){if(!itemKey||!gradeLockBlocksMe(itemKey))return false;alert(gradeLockMessage(itemKey));return true}
 function blockWeekLocked(w){if(!weekLockBlocksMe(w))return false;alert(weekLockMessage(w));return true}
 function blockAttendanceControl(labId){if(!attendanceControlBlocksMe(labId))return false;alert(attendanceControlMessage(labId));return true}

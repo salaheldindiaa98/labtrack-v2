@@ -78,7 +78,7 @@ function umBuildPlan(students){
    else{const s=hits[0],prev=out.seen.get(norm(sid));
     if(prev!==undefined&&prev!==val)row.kind='invalid',row.why='ID repeated in the file with a different mark';
     else if(prev!==undefined)return;
-    else if(gradeLockBlocksMe(s.lab,k)){out.seen.set(norm(sid),val);row.kind='locked';row.student=s;row.val=val;row.why=labName(s.lab)}
+    else if(gradeLockBlocksMe(k)){out.seen.set(norm(sid),val);row.kind='locked';row.student=s;row.val=val}
     else{out.seen.set(norm(sid),val);const old=(s.g||{})[k];row.student=s;row.val=val;row.old=old;
      row.kind=(old===undefined||old===''||old===null)?'new':String(old)===String(val)?'same':'change'}}
   }
@@ -98,7 +98,7 @@ function umRenderPreview(){
  <div class=roster-stats>${[['New marks',news.length],['Different from saved',chg.length],['Already the same',same.length],['Absent',absN],['Locked item (skipped)',lkd.length],['ID not found',nf.length],['Problem rows',bad.length]].map(([a,b])=>`<div class=roster-stat><b>${b}</b><span>${a}</span></div>`).join('')}</div>
  ${grp('Marks that will change an old mark: tick the ones to overwrite',chg.length,`<div class=row><button class=g onclick="umPickAll(true)">Tick all</button><button class=g onclick="umPickAll(false)">Untick all</button></div>`+chg.map((r,i)=>`<label class=ck><input type=checkbox data-um="${esc(r.student._)}" ${UM.pick.has(r.student._)?'checked':''} onchange="umTick('${esc(r.student._)}',this.checked)"> ${who(r)} : ${esc(f(r.old))} → <b>${esc(f(r.val))}</b></label>`).join(''),true)}
  ${grp('New marks (nothing saved yet for these)',news.length,news.map(r=>`<div class=roster-person>${who(r)} : <b>${esc(f(r.val))}</b></div>`).join(''),news.length<=15)}
- ${grp('Locked grading item (skipped)',lkd.length,lkd.map(r=>`<div class=roster-person>${who(r)} : ${esc(f(r.val))} · ${esc(r.why)} is locked for this item</div>`).join(''),true)}
+ ${grp('Locked grading item (skipped)',lkd.length,lkd.map(r=>`<div class=roster-person>${who(r)} : ${esc(f(r.val))} · the item is locked in every lab</div>`).join(''),true)}
  ${grp('ID not found in LabTrack (skipped)',nf.length,nf.map(r=>`<div class=roster-person>Row ${r.line} · ${esc(r.sid)} ${esc(r.fileName)} : ${esc(r.raw)}</div>`).join(''),true)}
  ${grp('Problem rows (skipped)',bad.length,bad.map(r=>`<div class=roster-person>Row ${r.line} · ${esc(r.sid||'—')} : "${esc(r.raw)}" · ${esc(r.why)}</div>`).join(''),true)}
  <p class=m>Blank marks are ignored. Students who are not in the file are not changed.</p>
@@ -119,7 +119,7 @@ async function umApply(){
    const todo=r.kind==='new'||(r.kind==='change'&&UM.pick.has(r.student._));if(!todo)continue;
    const fs=fresh.get(r.student._);
    /* v43: skip anything whose grading item was locked after the preview. */
-   if(gradeLockBlocksMe(fs?.lab||r.student.lab,k)){skipped++;continue}
+   if(gradeLockBlocksMe(k)){skipped++;continue}
    const cur=(fs?.g||{})[k];
    /* skip if someone else changed this mark after the preview */
    if(String(cur??'')!==String(r.old??'')){skipped++;continue}

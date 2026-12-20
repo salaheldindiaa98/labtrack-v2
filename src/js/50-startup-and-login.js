@@ -144,7 +144,7 @@ function start(){if(started)return;started=1;watchWeekSession();watchDirectory()
   if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;
   if(Object.keys(p).length){Object.assign(S.cfg,p);if(S.admin)d.ref.set(p,{merge:true}).catch(e=>console.warn('Could not save default settings',e))}
   if(!extrasStarted){extrasStarted=true;unsubs.push(db.doc('cfg/extras').onSnapshot(x=>{S.extras=x.exists?x.data():{};if(S.tab==='track'||S.tab==='set')renderSoon()},e=>console.warn('extras',e.message)));watchAnnouncements()}
-  gradeConfigCheck();applyWeekPreferences();watchInstructors();watchStudentsForView();if(directoryStatus==='missing'&&S.admin&&!directoryBootAttempted){directoryBootAttempted=true;setTimeout(()=>buildStudentDirectory(true),250)}render();checkFridayAdvance()},e=>{console.error(e);alert(e.message)}));
+  gradeConfigCheck();migrateGradeLocks();applyWeekPreferences();watchInstructors();watchStudentsForView();if(directoryStatus==='missing'&&S.admin&&!directoryBootAttempted){directoryBootAttempted=true;setTimeout(()=>buildStudentDirectory(true),250)}render();checkFridayAdvance()},e=>{console.error(e);alert(e.message)}));
  unsubs.push(db.collection('labs').onSnapshot(q=>{S.labs=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true}));loadedLabs=true;if(!S.labs.find(l=>l.id===S.lab)){S.lab=S.labs[0]?.id||''}watchStudentsForView();render()}));
  watchStudentsForView()}
 

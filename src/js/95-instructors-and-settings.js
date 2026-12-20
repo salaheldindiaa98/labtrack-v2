@@ -58,8 +58,9 @@ function saveItem(k,t){const g=x=>$('#m_'+x)?.value,i={k,t,n:g('n')||'Item',max:
  if(i.t==='att'&&i.mode==='bands'&&i.bandRules.some(r=>r.grade<0||r.grade>i.max))return alert('Each attendance band grade must be between 0 and the maximum mark.');
  Cf().update({items:it}).then(()=>{$('#modal').innerHTML=''}).catch(e=>alert(e.message))}
 function delItem(k){if(!confirm('Remove this item?'))return;const upd={items:S.cfg.items.filter(i=>i.k!==k).map(i=>i.src?{...i,src:i.src.filter(x=>x!==k)}:i)};
- /* v43: a removed item cannot stay locked. */
- for(const lab of Object.keys(gradeLockMap()))if(lockedItemsInLab(lab).includes(k))upd['gradeLocks.'+lab+'.'+k]=FV();
+ /* v43: a removed item cannot stay locked. v45: one lock per item, plus any per-lab key an older build left. */
+ if(gradeLockedFor(k))upd['gradeLocks.'+k]=FV();
+ for(const lab of legacyGradeLockKeys())upd['gradeLocks.'+lab+'.'+k]=FV();
  Cf().update(upd)}
 /* Official university workbook borrowed from CourseTrack; preserves original formatting/formulas. */
 
