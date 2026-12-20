@@ -57,7 +57,10 @@ function saveItem(k,t){const g=x=>$('#m_'+x)?.value,i={k,t,n:g('n')||'Item',max:
  if(gradeItemDependencyCycle(it))return alert('These calculated grade sources create a circular dependency. Change the selected items.');
  if(i.t==='att'&&i.mode==='bands'&&i.bandRules.some(r=>r.grade<0||r.grade>i.max))return alert('Each attendance band grade must be between 0 and the maximum mark.');
  Cf().update({items:it}).then(()=>{$('#modal').innerHTML=''}).catch(e=>alert(e.message))}
-function delItem(k){if(!confirm('Remove this item?'))return;Cf().update({items:S.cfg.items.filter(i=>i.k!==k).map(i=>i.src?{...i,src:i.src.filter(x=>x!==k)}:i)})}
+function delItem(k){if(!confirm('Remove this item?'))return;const upd={items:S.cfg.items.filter(i=>i.k!==k).map(i=>i.src?{...i,src:i.src.filter(x=>x!==k)}:i)};
+ /* v43: a removed item cannot stay locked. */
+ for(const lab of Object.keys(gradeLockMap()))if(lockedItemsInLab(lab).includes(k))upd['gradeLocks.'+lab+'.'+k]=FV();
+ Cf().update(upd)}
 /* Official university workbook borrowed from CourseTrack; preserves original formatting/formulas. */
 
 const CRS0={univ:'Galala University',prog:'PharmD-Clinical Pharmacy Program',sem:'FALL 2025-2026',code:'PPC101',name:'MEDICINAL PLANTS',ch:'3',inst:'Assoc. Prof. Dr. Reda Foad Abdelhameed'};

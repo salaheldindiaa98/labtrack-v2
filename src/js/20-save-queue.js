@@ -18,6 +18,9 @@ function fieldValue(obj,path){
 function sameStoredValue(a,b){return a===b||(a===undefined&&b===null)||(a===null&&b===undefined)}
 function queueStudentWrite(id,fields){
  const student=S.studs.find(s=>s._===id);if(!S.user||!student)return;
+ /* v43: a locked grading item refuses new scores and edits, whoever asks for them. */
+ const shut=Object.keys(fields).filter(p=>p.indexOf('g.')===0&&gradeLockedFor(student.lab,p.slice(2)));
+ if(shut.length){for(const p of shut)delete fields[p];alert(gradeLockMessage(student.lab,shut[0].slice(2)));renderSoon();if(!Object.keys(fields).length)return}
  const old=WQ.pending.get(id)||{id,fields:{},base:{}};
  for(const [path,value] of Object.entries(fields)){
   if(!(path in old.base))old.base[path]=fieldValue(student,path);
@@ -31,7 +34,7 @@ async function flushStudentWrites(){
  clearTimeout(WQ.timer);WQ.timer=0;clearTimeout(WQ.retryTimer);
  if(WQ.flight||!WQ.pending.size||!db||!S.user)return;
  const jobs=[...WQ.pending.values()];WQ.pending.clear();WQ.flight=jobs;
- noteSave('saving');let done=0;const rejected=[];
+ noteSave('saving');let done=0;const rejected=[];let lockedOut=[];
  try{
   // A transaction reads the latest student document and verifies ONLY the
   // particular grade/status fields being edited. Different fields may be
@@ -42,6 +45,10 @@ async function flushStudentWrites(){
    const failed=await db.runTransaction(async tx=>{
     const docs=[];
     for(const job of group)docs.push(await tx.get(St(job.id)));
+    /* v43: read the settings document inside the transaction as well, so an item that was
+       locked while this edit was being typed is never written to the database. */
+    const cfgSnap=await tx.get(Cf()),serverLocks=cfgSnap.exists?(cfgSnap.data().gradeLocks||{}):{};
+    const shut=(lab,k)=>{const m=serverLocks?.[lab];return !!(m&&typeof m==='object'&&m[k])};
     const conflicts=[];
     for(let i=0;i<group.length;i++){
      const job=group[i],snap=docs[i];
@@ -52,7 +59,14 @@ async function flushStudentWrites(){
       if(!sameStoredValue(latest,expected)&&!sameStoredValue(latest,v===DEL?undefined:v))changed=true;
      }
      if(changed){conflicts.push(job);continue}
-     const data={};for(const [key,v] of Object.entries(job.fields))data[key]=v===DEL?FV():v;
+     const data={},blocked=[];
+     for(const [key,v] of Object.entries(job.fields)){
+      if(key.indexOf('g.')===0&&shut(live.lab,key.slice(2))){blocked.push(key.slice(2));continue}
+      data[key]=v===DEL?FV():v;
+     }
+     if(blocked.length)lockedOut.push({id:job.id,lab:live.lab,item:blocked[0],
+      restore:Object.fromEntries(blocked.map(k=>['g.'+k,fieldValue(live,'g.'+k)]))});
+     if(!Object.keys(data).length)continue;
      tx.update(St(job.id),data);
     }
     return conflicts;
@@ -60,6 +74,13 @@ async function flushStudentWrites(){
    rejected.push(...failed);
   }
   WQ.flight=null;WQ.retries=0;invalidateRosterCache();syncStudentView();
+  if(lockedOut.length){
+   const seen=new Set();lockedOut=lockedOut.filter(x=>{const k=x.id+'|'+x.item;if(seen.has(k))return false;seen.add(k);return true});
+   /* put back what is actually saved, so the screen never shows a score that was refused */
+   for(const x of lockedOut){const st=S.studs.find(s=>s._===x.id);if(st&&x.restore)applyPaths(st,Object.fromEntries(Object.entries(x.restore).map(([k,v])=>[k,v===undefined?DEL:v])))}
+   noteSave('unsaved',`${lockedOut.length} change(s) were not saved because the grading item is locked.`);
+   alert(`${lockedOut.length} change(s) were NOT saved because the grading item is locked.\n\n`+gradeLockMessage(lockedOut[0].lab,lockedOut[0].item));
+  }
   if(rejected.length){
    if(WQ.pending.size)WQ.timer=setTimeout(flushStudentWrites,100);
    noteSave('unsaved',`${rejected.length} changes were not applied because another instructor edited the same student field.`);

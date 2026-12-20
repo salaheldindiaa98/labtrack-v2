@@ -78,6 +78,7 @@ function umBuildPlan(students){
    else{const s=hits[0],prev=out.seen.get(norm(sid));
     if(prev!==undefined&&prev!==val)row.kind='invalid',row.why='ID repeated in the file with a different mark';
     else if(prev!==undefined)return;
+    else if(gradeLockedFor(s.lab,k)){out.seen.set(norm(sid),val);row.kind='locked';row.student=s;row.val=val;row.why=labName(s.lab)}
     else{out.seen.set(norm(sid),val);const old=(s.g||{})[k];row.student=s;row.val=val;row.old=old;
      row.kind=(old===undefined||old===''||old===null)?'new':String(old)===String(val)?'same':'change'}}
   }
@@ -89,14 +90,15 @@ async function umPreview(){
  UM.plan=umBuildPlan(UM.students);UM.pick=new Set();umRenderPreview();
 }
 function umRenderPreview(){
- const p=UM.plan,by=k=>p.rows.filter(r=>r.kind===k),news=by('new'),chg=by('change'),same=by('same'),nf=by('notfound'),bad=by('invalid'),f=p.fmt;
+ const p=UM.plan,by=k=>p.rows.filter(r=>r.kind===k),news=by('new'),chg=by('change'),same=by('same'),nf=by('notfound'),bad=by('invalid'),lkd=by('locked'),f=p.fmt;
  const item=S.cfg.items.find(i=>i.k===UM.item),absN=[...news,...chg].filter(r=>r.val==='Abs').length;
  const grp=(t,n,body,open)=>n?`<details class=roster-group ${open?'open':''}><summary>${t} (${n})</summary><div class=roster-list>${body}</div></details>`:'';
  const who=r=>`${esc(r.student.sn||'—')} · ${esc(r.student.sid)} · ${esc(r.student.nm||'')}`;
  $('#modal').innerHTML=`<div class=ov><div class="card roster-dialog"><h2>Review marks · ${esc(item?.n||UM.item)}</h2>
- <div class=roster-stats>${[['New marks',news.length],['Different from saved',chg.length],['Already the same',same.length],['Absent',absN],['ID not found',nf.length],['Problem rows',bad.length]].map(([a,b])=>`<div class=roster-stat><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+ <div class=roster-stats>${[['New marks',news.length],['Different from saved',chg.length],['Already the same',same.length],['Absent',absN],['Locked item (skipped)',lkd.length],['ID not found',nf.length],['Problem rows',bad.length]].map(([a,b])=>`<div class=roster-stat><b>${b}</b><span>${a}</span></div>`).join('')}</div>
  ${grp('Marks that will change an old mark: tick the ones to overwrite',chg.length,`<div class=row><button class=g onclick="umPickAll(true)">Tick all</button><button class=g onclick="umPickAll(false)">Untick all</button></div>`+chg.map((r,i)=>`<label class=ck><input type=checkbox data-um="${esc(r.student._)}" ${UM.pick.has(r.student._)?'checked':''} onchange="umTick('${esc(r.student._)}',this.checked)"> ${who(r)} : ${esc(f(r.old))} → <b>${esc(f(r.val))}</b></label>`).join(''),true)}
  ${grp('New marks (nothing saved yet for these)',news.length,news.map(r=>`<div class=roster-person>${who(r)} : <b>${esc(f(r.val))}</b></div>`).join(''),news.length<=15)}
+ ${grp('Locked grading item (skipped)',lkd.length,lkd.map(r=>`<div class=roster-person>${who(r)} : ${esc(f(r.val))} · ${esc(r.why)} is locked for this item</div>`).join(''),true)}
  ${grp('ID not found in LabTrack (skipped)',nf.length,nf.map(r=>`<div class=roster-person>Row ${r.line} · ${esc(r.sid)} ${esc(r.fileName)} : ${esc(r.raw)}</div>`).join(''),true)}
  ${grp('Problem rows (skipped)',bad.length,bad.map(r=>`<div class=roster-person>Row ${r.line} · ${esc(r.sid||'—')} : "${esc(r.raw)}" · ${esc(r.why)}</div>`).join(''),true)}
  <p class=m>Blank marks are ignored. Students who are not in the file are not changed.</p>
@@ -115,7 +117,10 @@ async function umApply(){
   const k=UM.item,fresh=new Map((await allStudentsOnce({fresh:true})).map(s=>[s._,s])),ops=[];let skipped=0;
   for(const r of UM.plan.rows){
    const todo=r.kind==='new'||(r.kind==='change'&&UM.pick.has(r.student._));if(!todo)continue;
-   const cur=(fresh.get(r.student._)?.g||{})[k];
+   const fs=fresh.get(r.student._);
+   /* v43: skip anything whose grading item was locked after the preview. */
+   if(gradeLockedFor(fs?.lab||r.student.lab,k)){skipped++;continue}
+   const cur=(fs?.g||{})[k];
    /* skip if someone else changed this mark after the preview */
    if(String(cur??'')!==String(r.old??'')){skipped++;continue}
    ops.push({t:'update',ref:St(r.student._),data:{['g.'+k]:r.val}});

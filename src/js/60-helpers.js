@@ -36,3 +36,31 @@ function calc(s){gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcC
   return m[k]=r===null?null:Math.round(r*100)/100};
  it.forEach(i=>v(i.k));if(s._)gradeCalcCache.set(s._,m);return m}
 
+
+/* ---------- v43: grading item locks ----------
+   A lock closes one grading item for one lab (for example Practical exam 1 in Lab A).
+   While it is locked nobody can add or change a score in that item, and the grades that
+   were already saved stay exactly as they are. Only the admin can lock or unlock.
+   Stored in cfg/main.gradeLocks[labId][itemKey] = {at, by, byName}. */
+const gradeLockMap=()=>{const m=S.cfg?.gradeLocks;return m&&typeof m==='object'&&!Array.isArray(m)?m:{}};
+function gradeLockInfo(labId,itemKey){if(!labId||!itemKey)return null;const m=gradeLockMap()[labId];if(!m||typeof m!=='object')return null;const v=m[itemKey];if(!v)return null;return typeof v==='object'?v:{}}
+function gradeLockedFor(labId,itemKey){return !!gradeLockInfo(labId,itemKey)}
+function lockedItemsInLab(labId){const m=gradeLockMap()[labId];return m&&typeof m==='object'?Object.keys(m).filter(k=>m[k]):[]}
+function gradeLockDay(lk){try{const t=lk?.at?.toDate?lk.at.toDate():(lk?.at?new Date(lk.at):null);return t&&!isNaN(t)?t.toLocaleDateString():''}catch(_){return''}}
+function gradeLockMessage(labId,itemKey){const lk=gradeLockInfo(labId,itemKey),n=S.cfg?.items?.find(x=>x.k===itemKey)?.n||'This item',day=gradeLockDay(lk),who=lk?.byName||'';
+ return `${n} is locked for ${labName(labId)}${day?' since '+day:''}${who?' by '+who:''}. Nobody can add or change a grade in it. Only the admin can unlock it.`}
+function blockGradeLocked(labId,itemKey){if(!labId||!gradeLockedFor(labId,itemKey))return false;alert(gradeLockMessage(labId,itemKey));return true}
+async function toggleGradeLock(labId,itemKey){
+ const item=S.cfg?.items?.find(x=>x.k===itemKey);if(!item||!labId)return;
+ if(!S.admin)return alert('Only the admin can lock or unlock a grading item.');
+ if(gradeLockedFor(labId,itemKey)){
+  if(!confirm(`Unlock ${item.n} for ${labName(labId)}?\n\nInstructors will be able to add and change grades in ${item.n} again.`))return;
+  const rest={...gradeLockMap()[labId]};delete rest[itemKey];
+  const upd={['gradeLocks.'+labId+'.'+itemKey]:FV()};
+  if(!Object.keys(rest).length)upd['gradeLocks.'+labId]=FV();
+  try{await Cf().update(upd);noteSave('saved','Unlocked '+item.n)}catch(e){alert('Could not unlock '+item.n+': '+e.message)}
+ }else{
+  if(!confirm(`Lock ${item.n} for ${labName(labId)}?\n\nAfter this, nobody can add or change a grade in ${item.n} for this lab. The grades already saved stay exactly as they are. Only you can unlock it again.`))return;
+  try{await Cf().update({['gradeLocks.'+labId+'.'+itemKey]:{at:ts(),by:S.user.uid,byName:S.profile?.name||S.user?.email||''}});noteSave('saved','Locked '+item.n)}catch(e){alert('Could not lock '+item.n+': '+e.message)}
+ }
+}

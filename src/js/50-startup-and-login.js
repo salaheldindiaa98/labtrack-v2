@@ -73,7 +73,7 @@ service cloud.firestore {
   match /students/{id} { allow read, write: if approved() || admin(); }
  }
 }`;
-const defaultCfg=uid=>({weeks:12,locked:{},items:DEF,admins:[uid],altLabLimit:2,absenceWarn:3});
+const defaultCfg=uid=>({weeks:12,locked:{},gradeLocks:{},items:DEF,admins:[uid],altLabLimit:2,absenceWarn:3});
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
 let extrasStarted=false;
 function stopLive(){extrasStarted=false;S.extras=null;ANN.items=[];stopDirectory();resetStudentListeners();clearTimeout(WQ.timer);clearTimeout(WQ.retryTimer);WQ.pending.clear();WQ.flight=null;WQ.state='idle';unsubs.splice(0).forEach(u=>{try{u()}catch(_){}});if(insUnsub){try{insUnsub()}catch(_){ }insUnsub=null}started=0;weekSessionError='';weekAdvanceError='';if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}weekSessionLoaded=false;weekSession=null;weekCycle='';weekManual=false;loadedLabs=false;loadedStudents=false;gradeCalcCache.clear();S.cfg=null;S.labs=[];S.studs=[];S.instructors=[]}
@@ -132,6 +132,7 @@ function start(){if(started)return;started=1;watchWeekSession();watchDirectory()
      (weeks, items...). Use safe defaults at once so no screen crashes, and save them if admin. */
   const p={};if(!(+S.cfg.weeks>0))p.weeks=12;if(!Array.isArray(S.cfg.items)||!S.cfg.items.length)p.items=DEF.map(x=>({...x}));
   if(!S.cfg.locked||typeof S.cfg.locked!=='object'||Array.isArray(S.cfg.locked))p.locked={};
+  if(!S.cfg.gradeLocks||typeof S.cfg.gradeLocks!=='object'||Array.isArray(S.cfg.gradeLocks))p.gradeLocks={};
   if(S.cfg.altLabLimit==null)p.altLabLimit=2;if(S.cfg.absenceWarn==null)p.absenceWarn=3;
   if(Object.keys(p).length){Object.assign(S.cfg,p);if(S.admin)d.ref.set(p,{merge:true}).catch(e=>console.warn('Could not save default settings',e))}
   if(!extrasStarted){extrasStarted=true;unsubs.push(db.doc('cfg/extras').onSnapshot(x=>{S.extras=x.exists?x.data():{};if(S.tab==='track'||S.tab==='set')renderSoon()},e=>console.warn('extras',e.message)));watchAnnouncements()}
