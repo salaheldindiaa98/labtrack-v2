@@ -28,7 +28,8 @@ async function qrMarkStudent(studentId){
  try{
   const result=await db.runTransaction(async tx=>{
    const ref=St(s._),d=await tx.get(ref);if(!d.exists)throw new Error('Student record was deleted.');
-   const live=d.data(),cur=(live.att||{})[w]||'',oldAlt=(live.alt||{})[w],used=rng(S.cfg.weeks).filter(i=>(live.att||{})[i]==='X').length;
+   const cfgSnap=await tx.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},live=d.data(),cur=(live.att||{})[w]||'',oldAlt=(live.alt||{})[w],used=rng(S.cfg.weeks).filter(i=>(live.att||{})[i]==='X').length;
+   const blocked=attendanceWriteLockMessage(cfg,w,l.id);if(blocked)return {kind:'locked',detail:blocked,live,cfg};
    if(live.lab===S.lab){
     if(cur==='X')return {kind:'warn',title:'Already attended as a visitor',detail:'Attendance preserved'};
     if(cur==='P')return {kind:'warn',title:'Already marked present',detail:'No change needed'};
@@ -40,6 +41,9 @@ async function qrMarkStudent(studentId){
    if(limit<1||used>=limit)return {kind:'warn',title:'Visiting allowance reached',detail:`${used}/${limit} visits`};
    tx.update(ref,{['att.'+w]:'X',['alt.'+w]:S.lab});return {kind:'ok',title:'Attended as visiting student',detail:`Home lab: ${labName(live.lab)}`};
   });
+  if(result.kind==='locked'){
+   restoreAttendanceCell(s._,w,result.live,result.cfg);qrBeep(false);qrShow('err','QR attendance not saved',s,result.detail);return;
+  }
   if(result.kind==='ok')QRSCAN.count++;
   qrBeep(result.kind==='ok');qrShow(result.kind,result.title,s,result.detail);
  }catch(e){qrBeep(false);qrShow('err','QR attendance not saved',s,e.message)}

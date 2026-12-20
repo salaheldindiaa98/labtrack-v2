@@ -14,18 +14,46 @@ function vAtt(){const l=S.labs.find(x=>x.id===S.lab),W=S.cfg.weeks,lim=Math.max(
 
 function setWeekDate(w,v){if(!S.lab)return;if(blockWeekLocked(w)||blockAttendanceControl(S.lab)){renderSoon();return}db.doc('labs/'+S.lab).update({['dates.'+w]:v})}
 function goToAttendanceLab(id){if(!S.labs.some(l=>l.id===id))return;const q=S.aq;selectAttendanceLab(id);S.aq=q;renderSoon()}
+function attendanceWriteLockMessage(cfg,w,labId){
+ const uid=S.user?.uid,key=String(+w||''),weekMap=cfg?.weekLocks&&typeof cfg.weekLocks==='object'&&!Array.isArray(cfg.weekLocks)?cfg.weekLocks:{};
+ let wk=weekMap[key];if(!wk&&cfg?.locked?.[key]===true)wk={openTo:[]};
+ if(wk&&!lockOpenTo(wk).includes(uid)){
+  const day=lockDay(wk),who=wk.byName||'',list=lockOpenTo(wk),when=`Week ${w} is locked${day?' since '+day:''}${who?' by '+who:''}.`;
+  return !list.length?`${when} Nobody can take or change attendance in it. Only the admin can unlock it.`
+   :S.admin?`${when} Only ${instrNames(list)} can take or change attendance in it. You can change this in the Access tab.`
+   :`${when} Only the instructors the admin chose can take or change attendance in it.`;
+ }
+ const controlMap=cfg?.attControl&&typeof cfg.attControl==='object'&&!Array.isArray(cfg.attControl)?cfg.attControl:{};
+ const list=lockOpenTo(controlMap[labId]);
+ if(list.length&&!list.includes(uid))return S.admin?`Attendance for ${labName(labId)} is limited to ${instrNames(list)}. You can change this in the Access tab.`
+  :`Attendance for ${labName(labId)} is limited to chosen instructors. You can see this lab, but you cannot take or change its attendance.`;
+ return '';
+}
+function restoreAttendanceCell(id,w,live,cfg){
+ if(cfg&&typeof cfg==='object')S.cfg={...S.cfg,weekLocks:cfg.weekLocks||{},locked:cfg.locked||{},attControl:cfg.attControl||{}};
+ const s=S.studs.find(x=>x._===id);if(!s||!live)return;
+ s.att={...(s.att||{})};s.alt={...(s.alt||{})};
+ const att=(live.att||{})[w],alt=(live.alt||{})[w];
+ if(att===undefined)delete s.att[w];else s.att[w]=att;
+ if(alt===undefined)delete s.alt[w];else s.alt[w]=alt;
+}
 async function mark(id,w,cur){
  if(blockWeekLocked(w))return;
  const who=S.studs.find(s=>s._===id);if(who&&blockAttendanceControl(who.lab))return;
  if(isHoliday(w))return alert('Week '+w+' is a holiday week. No attendance is taken.');
  if(cur==='X'&&!confirm('This student attended another lab this week. Remove that visiting attendance?'))return;
  const n=cur===''?'P':cur==='P'?'A':'';
- try{await db.runTransaction(async tx=>{
-  const ref=St(id),snap=await tx.get(ref);if(!snap.exists)throw new Error('Student no longer exists.');
-  const live=snap.data(),current=(live.att||{})[w]||'';
-  if(current!==cur)throw new Error('Another instructor changed this attendance mark. Refresh and review the latest status before trying again.');
-  tx.update(ref,{['att.'+w]:n===''?FV():n,['alt.'+w]:FV()});
- })}catch(e){alert('Attendance was not overwritten: '+e.message)}
+ try{
+  const result=await db.runTransaction(async tx=>{
+   const ref=St(id),snap=await tx.get(ref);if(!snap.exists)throw new Error('Student no longer exists.');
+   const cfgSnap=await tx.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},live=snap.data(),current=(live.att||{})[w]||'';
+   const blocked=attendanceWriteLockMessage(cfg,w,who?.lab||S.lab);
+   if(blocked)return {blocked,live,cfg};
+   if(current!==cur)throw new Error('Another instructor changed this attendance mark. Refresh and review the latest status before trying again.');
+   tx.update(ref,{['att.'+w]:n===''?FV():n,['alt.'+w]:FV()});return {saved:true};
+  });
+  if(result?.blocked){restoreAttendanceCell(id,w,result.live,result.cfg);renderSoon();return alert('Attendance was not saved.\n\n'+result.blocked)}
+ }catch(e){alert('Attendance was not overwritten: '+e.message)}
 }
 function addLab(){const n=prompt('Lab name or number');if(n)db.collection('labs').add({name:n.trim(),place:'',dates:{}}).then(r=>{S.lab=r.id})}
 async function delLab(){if(!loadedStudents)return alert('Wait for the lab roster to load.');if(!confirm('Remove this lab and all its students?'))return;try{const affected=LS(S.lab),b=db.batch();affected.forEach(s=>b.delete(St(s._)));b.delete(db.doc('labs/'+S.lab));await b.commit();await safelyPublishDirectory(affected.map(x=>({_ :x._,deleted:true})));invalidateRosterCache()}catch(e){alert('Could not remove lab: '+e.message)}}
@@ -73,25 +101,31 @@ async function saveVisitor(id){
   // another instructor's existing visiting attendance.
   const result=await db.runTransaction(async tx=>{
    const ref=St(id),doc=await tx.get(ref);if(!doc.exists)throw new Error('Student no longer exists.');
-   const s=doc.data(),cur=(s.att||{})[w]||'',oldAlt=(s.alt||{})[w],used=rng(S.cfg.weeks).filter(k=>(s.att||{})[k]==='X').length;
+   const cfgSnap=await tx.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},s=doc.data(),cur=(s.att||{})[w]||'',oldAlt=(s.alt||{})[w],used=rng(S.cfg.weeks).filter(k=>(s.att||{})[k]==='X').length;
+   const blocked=attendanceWriteLockMessage(cfg,w,here);if(blocked)return {blocked,live:s,cfg};
    if(s.lab===here)throw new Error('Student is now enrolled in this lab. Mark attendance normally.');
    if(cur==='X'&&oldAlt===here)return 'already';
    if(cur==='X'||cur==='P')throw new Error('Student has already attended another lab. Their record is protected.');
    if(lim<1||used>=lim)throw new Error(`Other-lab allowance reached (${used}/${lim}).`);
    tx.update(ref,{['att.'+w]:'X',['alt.'+w]:here});return 'saved';
   });
+  if(result?.blocked){restoreAttendanceCell(id,w,result.live,result.cfg);renderSoon();return alert('Attendance was not saved.\n\n'+result.blocked)}
   invalidateRosterCache();closeVisitor();if(result==='already')alert('This student is already marked as visiting this lab.');
  }catch(e){alert('Visiting attendance not changed: '+e.message)}
 }
 async function clearVisitor(id,w){
  if(isHoliday(w))return;
  if(blockWeekLocked(w)||blockAttendanceControl(S.lab))return;
- try{await db.runTransaction(async tx=>{
-  const ref=St(id),d=await tx.get(ref);if(!d.exists)return;
-  const s=d.data();if((s.att||{})[w]!=='X'||(s.alt||{})[w]!==S.lab)
-   throw new Error('Visiting attendance changed elsewhere. No record was deleted.');
-  tx.update(ref,{['att.'+w]:FV(),['alt.'+w]:FV()});
- })}catch(e){alert(e.message)}
+ try{
+  const result=await db.runTransaction(async tx=>{
+   const ref=St(id),d=await tx.get(ref);if(!d.exists)return null;
+   const cfgSnap=await tx.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},s=d.data(),blocked=attendanceWriteLockMessage(cfg,w,S.lab);
+   if(blocked)return {blocked,live:s,cfg};
+   if((s.att||{})[w]!=='X'||(s.alt||{})[w]!==S.lab)throw new Error('Visiting attendance changed elsewhere. No record was deleted.');
+   tx.update(ref,{['att.'+w]:FV(),['alt.'+w]:FV()});return {saved:true};
+  });
+  if(result?.blocked){restoreAttendanceCell(id,w,result.live,result.cfg);renderSoon();return alert('Attendance was not saved.\n\n'+result.blocked)}
+ }catch(e){alert(e.message)}
 }
 async function warnStudent(id){const s=S.studs.find(x=>x._===id);if(!s)return;const n=absN(s),t=Math.max(0,+S.cfg.absenceWarn||0),msg=`Attendance warning: ${s.nm}${s.sid?' ('+s.sid+')':''} has ${n} recorded absences, exceeding the course threshold of ${t}. Please review your attendance record.`;try{if(navigator.share){await navigator.share({title:'Attendance warning',text:msg});return}if(navigator.clipboard){await navigator.clipboard.writeText(msg);alert('Warning copied. You can paste it into WhatsApp, email, or another message.');return}}catch(e){if(e?.name==='AbortError')return}prompt('Copy this warning:',msg)}
 

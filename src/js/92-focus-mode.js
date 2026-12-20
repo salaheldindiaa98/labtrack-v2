@@ -42,17 +42,23 @@ async function focusAttendanceSave(v){
  if(current.lab!==FO.lab||(current.att||{})[FO.w]==='X'){
   alert('This student was moved or attended another lab. No attendance was changed.');return renderFocus();
  }
- const s=current,w=FO.w,lab=FO.lab,ref=St(s._),name=s.nm||s.sid||'student',before=(s.att||{})[w]||'';
+ const s=current,w=FO.w,lab=FO.lab,index=FO.i,focus=FO,ref=St(s._),name=s.nm||s.sid||'student',before=(s.att||{})[w]||'';
  // v36: move to the next student immediately; the protected transaction finishes in the background.
  focusSaveBusy++;noteSave('saving');focusStep(1);
  try{
-  await db.runTransaction(async transaction=>{
+  const result=await db.runTransaction(async transaction=>{
    const snap=await transaction.get(ref);
    if(!snap.exists)throw new Error('Student no longer exists.');
-   const live=snap.data(),mark=(live.att||{})[w];
+   const cfgSnap=await transaction.get(Cf()),cfg=cfgSnap.exists?cfgSnap.data():{},live=snap.data(),mark=(live.att||{})[w];
+   const blocked=attendanceWriteLockMessage(cfg,w,lab);if(blocked)return {blocked,live,cfg};
    if(live.lab!==lab||mark==='X'||(mark||'')!==before)throw Object.assign(new Error('Attendance for '+name+' changed on another device, the student moved labs, or visiting attendance already exists. Existing record protected.'),{code:'focus/skip-visiting'});
-   transaction.update(ref,{['att.'+w]:v,['alt.'+w]:FV()});
+   transaction.update(ref,{['att.'+w]:v,['alt.'+w]:FV()});return {saved:true};
   });
+  if(result?.blocked){
+   restoreAttendanceCell(s._,w,result.live,result.cfg);focusSaveBusy--;noteSave('unsaved',result.blocked);
+   if(FO===focus&&FO.i===index+1){FO.i=index;renderFocus()}
+   alert('Attendance was not saved.\n\n'+result.blocked);return;
+  }
   focusSaveBusy--;if(!focusSaveBusy&&!WQ.pending.size&&!WQ.flight)noteSave('saved');
  }catch(e){
   focusSaveBusy--;
