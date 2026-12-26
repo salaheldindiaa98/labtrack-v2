@@ -7,7 +7,7 @@ function annSeen(){try{return +localStorage.getItem(annKey())||0}catch(_){return
 function annUnread(){const seen=annSeen();return ANN.items.filter(a=>a.by!==S.user?.uid&&annMs(a)>seen).length}
 const annBadgeHtml=()=>{const n=annUnread();return `<span id=annBadge class=annbadge ${n?'':'style="display:none"'}>${n>9?'9+':n}</span>`};
 function annPaintBadge(){const e=document.getElementById('annBadge');if(!e)return;const n=annUnread();e.textContent=n>9?'9+':n;e.style.display=n?'':'none'}
-function watchAnnouncements(){
+function watchAnnouncements(){if(GR_DEMO)return;
  unsubs.push(db.collection('announcements').orderBy('at','desc').limit(20).onSnapshot(q=>{
   ANN.error='';ANN.items=q.docs.map(d=>({id:d.id,...d.data()}));annPaintBadge();
   if(document.getElementById('annPanel'))renderAnnouncements();

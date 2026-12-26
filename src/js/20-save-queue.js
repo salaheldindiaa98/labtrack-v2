@@ -30,7 +30,7 @@ function queueStudentWrite(id,fields){
  applyPaths(student,fields);noteSave('saving');renderSoon();
  clearTimeout(WQ.timer);WQ.timer=setTimeout(flushStudentWrites,240);
 }
-async function flushStudentWrites(){
+async function flushStudentWrites(){if(GR_DEMO){WQ.pending.clear();WQ.flight=null;noteSave('saved');return;}
  clearTimeout(WQ.timer);WQ.timer=0;clearTimeout(WQ.retryTimer);
  if(WQ.flight||!WQ.pending.size||!db||!S.user)return;
  const jobs=[...WQ.pending.values()];WQ.pending.clear();WQ.flight=jobs;

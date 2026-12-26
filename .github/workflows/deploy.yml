@@ -23,6 +23,8 @@ jobs:
           node-version: 20
       - name: Check and build
         run: node tools/check.mjs
+      - name: Build the grading preview
+        run: node build.mjs --preview
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

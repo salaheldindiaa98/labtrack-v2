@@ -23,7 +23,7 @@ function vSet(){const c=S.cfg,T={in:'Typed mark',att:'Attendance',grp:'Best-of /
 <div class=card><h3>Attendance policy</h3><p class=m>These two values can be adjusted by any signed-in instructor.</p>
 <label>Other-lab attendance allowance per student<input type=number min=0 max=30 value="${c.altLabLimit??2}" onchange="Cf().set({altLabLimit:Math.max(0,+this.value||0)},{merge:true})"></label>
 <label>Absence warning threshold <span class=m>(warning appears after the student exceeds this number)</span><input type=number min=0 max=30 value="${c.absenceWarn??3}" onchange="Cf().set({absenceWarn:Math.max(0,+this.value||0)},{merge:true})"></label></div>`;
- const grading=`<div class=card><h3>Grading items</h3>${S.admin?'':'<p class=m>Only the admin can change the grading items.</p>'}${c.items.map(i=>`<div class=row><div style="flex:1"><b>${esc(i.n)}</b> <span class=m>${T[i.t]}, max ${i.max}<br>${esc(desc(i))}</span></div>${S.admin?`<button class=g onclick="editItem('${i.k}')">Edit</button><button class=d onclick="delItem('${i.k}')">&#10005;</button>`:''}</div>`).join('')}</div>
+ const grading=GR_V2?grSettingsCard()+grAdvancedItemsCard():`<div class=card><h3>Grading items</h3>${S.admin?'':'<p class=m>Only the admin can change the grading items.</p>'}${c.items.map(i=>`<div class=row><div style="flex:1"><b>${esc(i.n)}</b> <span class=m>${T[i.t]}, max ${i.max}<br>${esc(desc(i))}</span></div>${S.admin?`<button class=g onclick="editItem('${i.k}')">Edit</button><button class=d onclick="delItem('${i.k}')">&#10005;</button>`:''}</div>`).join('')}</div>
 ${S.admin?`<div class=card><h3>Add a grading item</h3><p class=itemhint>Tip: add the <b>typed marks</b> first (quizzes, exams). Then combine them with a <b>best-of / average</b> or a <b>total</b>.</p>
 <div class=guide-row><b>Typed mark</b><span>A mark you type for each student. Example: Exam 1, out of 20.</span><button onclick="editItem('','in')">+ Add typed mark</button></div>
 <div class=guide-row><b>Attendance</b><span>Turns weekly attendance into a mark. Example: out of 5, where 0 sessions attended = 0, one session = 2.5, two or more = 5.</span><button onclick="editItem('','att')">+ Add attendance item</button></div>
@@ -31,7 +31,7 @@ ${S.admin?`<div class=card><h3>Add a grading item</h3><p class=itemhint>Tip: add
 <div class=guide-row><b>Total</b><span>Adds items together. Example: Coursework = Quizzes + Project + Practical.</span><button onclick="editItem('','sum')">+ Add total</button></div></div>`:''}`;
  const device=`<div class=card><h3>Offline copy on this device</h3><label class=ck><input type=checkbox ${localStorage.getItem('labtrack-device-cache')==='1'?'checked':''} onchange="changeDeviceCache(this.checked)">Keep an offline copy of student data on this phone</label><p class=m>Turn this on only on your own locked phone. It lets LabTrack open faster and work without internet. Turning it off clears the saved copy.${cacheWarning?' '+esc(cacheWarning):''}</p></div>`;
  return sect('set','weeks','Weeks & attendance','Number of weeks, shared week, absence warning',weeks,true)
-  +sect('set','grading','Grading items','What the final grade is made of',grading)
+  +sect('set','grading','Grading items','Class work, Practical and the attendance rule',grading)
   +sect('set','template','University Excel template','Used by "Export university Excel"',tplCards(c))
   +sect('set','device','This device','Offline copy on this phone',device)
   +(S.admin?sect('set','admin','Admin & security','Firebase security rules',securityCard()):'');
@@ -73,7 +73,7 @@ const SL=['Regular Student','Midterm Excuse','Final Exam Excuse','Withdraw','Inc
 const CL=[['univ','University'],['prog','Program'],['sem','Semester'],['code','Course code'],['name','Course name'],['ch','Credit hours'],['inst','Instructor name']];
 const TC=[['mid','Midterm'],['cw','Class work (Quizzes + Project)'],['pr','Practical exam'],['fin','Final']];
 
-function templateKeySources(key){const raw=(S.cfg.map||{})[key];return Array.isArray(raw)?raw.filter(Boolean):raw?[raw]:[]}
+function templateKeySources(key){const raw=(S.cfg.map||{})[key],list=Array.isArray(raw)?raw.filter(Boolean):raw?[raw]:[];if(list.length)return list;if(GR_V2&&['mid','cw','pr','fin'].includes(key)){const m=grModel(),k={mid:m.mid.k,cw:m.cw.k,pr:m.pr.k,fin:m.fin.k}[key];return k?[k]:[]}return []}
 function templateSourceName(k){return S.cfg.items.find(x=>x.k===k)?.n||k}
 function editTemplateMapping(key){if(!S.admin)return;const selected=new Set(templateKeySources(key));$('#modal').innerHTML=`<div class=ov><div class=card><h3>Official template · ${esc(TC.find(x=>x[0]===key)?.[1]||key)}</h3><p class=m>Choose one or more grades; they will be added together into this template column.</p>${S.cfg.items.map(i=>`<label class=ck><input type=checkbox value="${esc(i.k)}" ${selected.has(i.k)?'checked':''}>${esc(i.n)} /${esc(i.max)}</label>`).join('')}<div class=row><button onclick="saveTemplateMapping('${key}')">Save mapping</button><button class=g onclick="$('#modal').innerHTML=''">Cancel</button></div></div></div>`}
 function saveTemplateMapping(key){if(!S.admin)return;const a=[...document.querySelectorAll('#modal input[type=checkbox]:checked')].map(x=>x.value);Cf().set({map:{[key]:a}},{merge:true}).then(()=>{$('#modal').innerHTML=''}).catch(e=>alert(e.message))}

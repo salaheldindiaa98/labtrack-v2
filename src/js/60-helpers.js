@@ -2,7 +2,7 @@
 const serialCmp=(a,b)=>{const A=String(a.sn??'').trim(),B=String(b.sn??'').trim();if(!A&&!B){}else if(!A)return 1;else if(!B)return -1;else{const an=/^[+-]?\d+(?:\.\d+)?$/.test(A)?+A:null,bn=/^[+-]?\d+(?:\.\d+)?$/.test(B)?+B:null;if(an!==null&&bn!==null&&an!==bn)return an-bn;const c=A.localeCompare(B,undefined,{numeric:true,sensitivity:'base'});if(c)return c}const id=String(a.sid??'').localeCompare(String(b.sid??''),undefined,{numeric:true,sensitivity:'base'});return id||String(a.nm??'').localeCompare(String(b.nm??''),undefined,{numeric:true,sensitivity:'base'})};
 const LS=l=>S.studs.filter(s=>!l||s.lab===l).sort(serialCmp);
 const allBySerial=()=>[...S.studs].sort(serialCmp);
-const St=id=>db.collection('students').doc(id),Cf=()=>db.doc('cfg/main');
+const St=id=>db.collection('students').doc(id),Cf=()=>GR_DEMO?demoDoc():db.doc('cfg/main');
 const norm=x=>String(x??'').trim().toLowerCase(),labName=id=>S.labs.find(l=>l.id===id)?.name||'another lab';
 /* v37: holiday weeks (cfg/main.holidays = [week numbers]) are ignored in every count */
 const holidayList=()=>Array.isArray(S.cfg?.holidays)?S.cfg.holidays.map(Number).filter(n=>n>0):[];
@@ -16,7 +16,7 @@ const studentMatch=(s,q)=>{q=norm(q);return !q||norm(s.sn).includes(q)||norm(s.s
 const attStudents=()=>LS(S.lab).filter(s=>studentMatch(s,S.aq));
 const attendanceUniversalMatches=()=>S.aq?[...new Map([...(directoryReady?directoryRows:rosterCache||[]),...externalSearchDocs,...S.studs].filter(s=>studentMatch(s,S.aq)).map(s=>[s._,s])).values()].sort(serialCmp):[];
 const gradeStudents=()=>gradeFiltered();
-function calc(s){gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcCache.get(s._);const m={},it=S.cfg.items,g=s.g||{};
+function calc(s){if(GR_V2)return grCalc(s).vals;gradeConfigCheck();if(gradeCalcCache.has(s._))return gradeCalcCache.get(s._);const m={},it=S.cfg.items,g=s.g||{};
  const v=k=>{if(k in m)return m[k];const i=it.find(x=>x.k===k);m[k]=null;if(!i)return null;let r=null;
   if(i.t=='in'){const q=g[k];r=q==='Abs'?0:q===undefined||q===''||isNaN(+q)?null:+q}
   else if(i.t=='att'){const p=attN(s),b=absN(s),mode=i.mode||'ratio';

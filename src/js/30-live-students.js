@@ -18,7 +18,7 @@ function resetStudentListeners(){
  rosterCache=null;rosterPromise=null;gradeCalcCache.clear();
 }
 
-function watchStudentsForView(){
+function watchStudentsForView(){if(GR_DEMO)return;
  if(!started||!S.user||!S.cfg||!weekSessionLoaded||!loadedLabs||!S.labs.length)return;
  const all=(S.tab==='gr'&&!S.gl&&S.gradeAllRecords===true),target=S.tab==='gr'?(S.gl||''):S.lab;
  if(!all&&!target){

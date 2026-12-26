@@ -1,0 +1,101 @@
+/* ---------- v47: grading screens (Claude's design, in the app's own look) ---------- */
+.ov.gr{align-items:stretch;justify-content:center;padding:0}
+.grpanel{max-width:520px!important;width:100%;height:100%;max-height:100%!important;border-radius:0;display:flex;flex-direction:column;padding:0!important;overflow:hidden}
+@media(min-width:640px){.ov.gr{align-items:center;padding:18px}.grpanel{height:min(92vh,900px);border-radius:14px}}
+.grhead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:var(--t);color:#fff;flex:0 0 auto}
+.grhead .g{background:#ffffff22;color:#fff;padding:7px 11px}
+.grht{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.grht b{font-size:16px}
+.grht .m{color:#aab4cc;font-size:12px}
+.grbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px calc(18px + env(safe-area-inset-bottom))}
+.grbody h4{margin:18px 0 8px;font-size:14px;letter-spacing:.2px;text-transform:none;color:var(--t)}
+.grbody h4 .m{font-weight:400;margin-left:6px}
+.grbody p{margin:6px 0}
+.grbody .wide{width:100%;margin-top:14px;min-height:46px;font-size:16px}
+
+/* screen 1 rows */
+.grrow{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;text-align:left;background:#fff;color:var(--t);border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin:8px 0}
+.grrow:active{background:#f5f7fa}
+.grrowtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.grrowtop b{font-size:16px}
+.grpts{color:var(--p);font-weight:700;font-size:15px;white-space:nowrap}
+.grsub{font-size:13px;color:var(--t);line-height:1.35}
+.grhint{font-size:12px;color:var(--m)}
+
+/* steppers */
+.grtwo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 2px}
+.grtwo label{margin:0;font-size:12px}
+.grstep{display:inline-flex;align-items:center;gap:6px;margin-top:4px}
+.grstep button{padding:0;width:34px;height:34px;font-size:18px;line-height:1;background:#e3e8f0;color:var(--t)}
+.grstep b{min-width:44px;text-align:center;font-size:16px}
+.grstep input{width:64px;text-align:center;padding:6px;margin:0;font-weight:600}
+.grline{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #edf0f4;font-size:14px}
+.grline:first-child{border-top:0}
+.grshort{width:74px!important;text-align:center;padding:6px!important;margin:0!important;display:inline-block!important}
+.grline select{width:auto;margin:0;display:inline-block}
+
+/* the quiz / exam table */
+table.grmini{width:100%;border-collapse:collapse;margin:4px 0 2px}
+table.grmini th{font-size:11px;color:var(--m);text-transform:uppercase;letter-spacing:.4px;background:transparent;padding:4px 4px;text-align:left}
+table.grmini td{padding:4px;border:0;text-align:left}
+table.grmini input{width:100%;min-width:0;padding:7px;text-align:left}
+
+/* the "how do they count" choices */
+.grpickrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:#fff;color:var(--t);border:1px solid var(--b);border-radius:10px;padding:11px 12px;margin:6px 0}
+.grpickrow.on{border-color:var(--p);background:#eef2ff;box-shadow:inset 3px 0 var(--p)}
+.grpickt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.grpickt b{font-size:14px}
+.grpickt .m{font-size:12px;line-height:1.25}
+.grpickv{font-weight:800;font-size:16px;color:var(--p);white-space:nowrap}
+
+.grfoot{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-top:14px;padding-top:12px;border-top:1px solid var(--b);font-weight:600;font-size:14px}
+.grfoot .m{font-weight:400}
+.grtotal{font-size:30px;font-weight:800;margin:6px 0 0;color:var(--t)}
+.grtotal span{font-size:16px;font-weight:600;color:var(--m)}
+
+/* the attendance rule */
+.grrules{margin:6px 0}
+.grrules div{font-size:14px;padding:3px 0}
+.grladder{display:flex;gap:0;margin:6px 0 0;border:1px solid var(--b);border-radius:9px;overflow:hidden;background:#fff}
+.grladder span{flex:1 1 0;min-width:0;text-align:center;padding:7px 4px;font-size:13px;border-left:1px solid #edf0f4;overflow:hidden;text-overflow:ellipsis}
+.grladder span:first-child{border-left:0}
+.grladder .grsublabel{flex:0 0 62px;background:#f1f4f8;color:var(--m);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.grladder+.grladder{margin-top:-1px;border-radius:0 0 9px 9px}
+.grrule{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #edf0f4;font-size:13px}
+.grrule:first-of-type{border-top:0}
+.grrule select{margin:0;padding:7px;max-width:150px;font-size:13px}
+.grrulel{font-weight:700;color:var(--m);font-size:12px;min-width:64px}
+.grdel{padding:6px 10px;min-width:0;background:#fee4e2;color:var(--r)}
+.grbody textarea{width:100%;font:13px ui-monospace,monospace}
+
+/* the student calculation */
+.grwho{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.grwho b{font-size:17px}
+.grwho .m{display:block;font-size:12px;color:var(--m)}
+.grbig{text-align:right;line-height:1}
+.grbig b{font-size:34px;font-weight:800}
+.grbig .m{font-size:11px;margin-top:3px}
+.grcalcrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.grcalcbox{border:1px solid var(--b);border-radius:9px;background:#f8fafc;padding:8px 4px;text-align:center;font-size:11px;color:var(--m);line-height:1.2}
+.grcalcbox b{display:block;font-size:17px;color:var(--t);margin-top:2px}
+.grcard{border:1px solid var(--b);border-radius:11px;padding:10px 12px;margin:10px 0;background:#fff}
+.grcard h4{margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+.grcalcline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid #edf0f4;font-size:13px}
+.grcalcline:first-of-type{border-top:0}
+.grcalcline.hit{color:var(--g);font-weight:600}
+.grcalcline.miss{color:var(--m)}
+.grtag{font-size:11px;font-weight:700;border-radius:999px;padding:3px 8px;background:#eef1f7;color:var(--m);white-space:nowrap}
+.grtag.off{background:#fff3cd;color:#8a5b00}
+.grtag.none{background:#fee4e2;color:var(--r)}
+
+/* preview build marker */
+.grpreview{background:#fff3cd;color:#7a5200;font-size:12px;padding:6px 12px;text-align:center;border-bottom:1px solid #f1d58a}
+
+/* the rule editor: one condition per line, on two rows */
+.grrule{display:block;padding:10px 0}
+.grrulerow{display:flex;gap:6px;align-items:center;margin:5px 0;font-size:13px}
+.grrulerow select{flex:1 1 0;min-width:0;max-width:none;margin:0;padding:7px;font-size:13px}
+.grrulerow .grrulel{flex:0 0 66px;font-weight:700;color:var(--m);font-size:12px}
+.grrulerow .grdel{background:#eef1f7;color:var(--r);padding:7px 10px}
+.grcalcline span:first-child{flex:1 1 auto;min-width:0}
+.grcalcline .m{flex:0 0 auto;white-space:nowrap;text-align:right}

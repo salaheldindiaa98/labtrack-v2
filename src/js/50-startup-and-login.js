@@ -78,7 +78,7 @@ const ts=()=>firebase.firestore.FieldValue.serverTimestamp();
 let extrasStarted=false;
 function stopLive(){extrasStarted=false;S.extras=null;ANN.items=[];stopDirectory();resetStudentListeners();clearTimeout(WQ.timer);clearTimeout(WQ.retryTimer);WQ.pending.clear();WQ.flight=null;WQ.state='idle';unsubs.splice(0).forEach(u=>{try{u()}catch(_){}});if(insUnsub){try{insUnsub()}catch(_){ }insUnsub=null}started=0;weekSessionError='';weekAdvanceError='';if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}weekSessionLoaded=false;weekSession=null;weekCycle='';weekManual=false;loadedLabs=false;loadedStudents=false;gradeCalcCache.clear();S.cfg=null;S.labs=[];S.studs=[];S.instructors=[]}
 function stopProfileWatch(){if(profileUnsub){try{profileUnsub()}catch(_){ }profileUnsub=null}}
-async function boot(){const c=localStorage.getItem(FBC_KEY)||(CFG.apiKey&&CFG.projectId?JSON.stringify(CFG):'');
+async function boot(){if(GR_DEMO){setTimeout(demoBoot,0);return;}const c=localStorage.getItem(FBC_KEY)||(CFG.apiKey&&CFG.projectId?JSON.stringify(CFG):'');
   if(!c)return setup('No Firebase project is set yet. Paste the config of your TEST Firebase project below (or edit config.js).');
   try{firebase.initializeApp(JSON.parse(c));auth=firebase.auth();db=firebase.firestore()}catch(e){return setup('Config problem: '+e.message)}
   if(localStorage.getItem('labtrack-clear-cache')==='1'){try{await db.clearPersistence()}catch(e){console.warn('Could not clear stored offline cache',e)}localStorage.removeItem('labtrack-clear-cache')}
@@ -128,7 +128,7 @@ function watchOwnProfile(ref){stopProfileWatch();profileUnsub=ref.onSnapshot(d=>
 /* v44: the admin keeps the instructor list live on every tab, because the Access tab and
    the lock notices on Attendance and Grades name the people a lock is open to. Other
    instructors never read it (the database rules only allow the admin to list it). */
-function watchInstructors(){
+function watchInstructors(){if(GR_DEMO)return;
  if(S.admin&&!insUnsub){insUnsub=db.collection('instructors').onSnapshot(q=>{S.instructors=q.docs.map(d=>({id:d.id,...d.data()}));if(['ins','access','att','gr'].includes(S.tab))render()},e=>console.error(e))}
  else if(!S.admin&&insUnsub){try{insUnsub()}catch(_){}insUnsub=null;S.instructors=[];if(S.tab==='ins'||S.tab==='access')S.tab='att'}
 }

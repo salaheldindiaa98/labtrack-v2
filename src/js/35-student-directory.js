@@ -33,7 +33,7 @@ function stopDirectory(){
  directoryPartitions=Array(DIR_SHARDS).fill(null);directoryRows=[];directoryReady=false;directoryMeta=null;
  directoryBootAttempted=false;directoryStatus='loading';directoryError='';directoryBuildBusy=false;
 }
-function watchDirectory(){
+function watchDirectory(){if(GR_DEMO)return;
  if(directoryMetaUnsub||!S.user)return;
  directoryMetaUnsub=directoryMetaRef().onSnapshot(snap=>{
   directoryMeta=snap.exists?snap.data():null;directoryStatus=directoryMeta?.status||'missing';
@@ -132,7 +132,7 @@ function openTab(tab){
    until something was typed in the search box, because the all-labs path only ever held
    the students a search had found. Choosing All labs now loads every record again. */
 function selectGradeLab(lab){S.gl=lab;S.gradeAllRecords=!lab;S.gq='';detailScrollX=0;watchStudentsForView();render()}
-function gradeConfigCheck(){const key=JSON.stringify([S.cfg?.items,S.cfg?.weeks,S.cfg?.holidays]);if(key!==gradeCfgFingerprint){gradeCfgFingerprint=key;gradeCalcCache.clear()}}
+let gcItems,gcGr,gcWeeks,gcHol;function gradeConfigCheck(){const items=S.cfg?.items,gr=S.cfg?.gr,weeks=S.cfg?.weeks,hol=S.cfg?.holidays;if(items!==gcItems||gr!==gcGr||weeks!==gcWeeks||hol!==gcHol){gcItems=items;gcGr=gr;gcWeeks=weeks;gcHol=hol;gradeCalcCache.clear()}}
 function gradeMetricValue(s,metric){if(metric==='__total'){
  const inputs=(S.cfg.items||[]).filter(i=>i.t==='in'),scores=s.g||{};
  return Math.round(inputs.reduce((a,i)=>a+(Number.isFinite(+scores[i.k])&&scores[i.k]!==''?+scores[i.k]:0),0)*100)/100;

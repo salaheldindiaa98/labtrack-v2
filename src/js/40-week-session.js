@@ -49,7 +49,7 @@ function selectAttendanceWeek(w){
 function selectAttendanceLab(lab){S.lab=lab;S.aq='';scopeError='';detailScrollX=0;if(currentSharedWeek())saveWeekSession();watchStudentsForView();render()}
 // Every signed-in client can perform the Friday update, but a transaction ensures
 // that simultaneous devices cannot increment the shared week more than once.
-async function checkFridayAdvance(){
+async function checkFridayAdvance(){if(GR_DEMO)return;
  if(!started||!S.user||!S.cfg||weekAdvanceInFlight||!currentSharedWeek())return;
  const raw=S.cfg.attendanceWeek,today=cairoYmd();
  if(!fridaysElapsed(raw.checkedOn,today))return;
@@ -77,7 +77,7 @@ async function setSharedAttendanceWeek(){
  try{await db.doc('cfg/main').update({attendanceWeek:value});weekAdvanceError=''}
  catch(e){alert('The shared week could not be saved to Firebase: '+e.message)}
 }
-function watchWeekSession(){
+function watchWeekSession(){if(GR_DEMO)return;
  if(weekSessionUnsub){try{weekSessionUnsub()}catch(_){}weekSessionUnsub=null}
  if(!S.user?.uid)return;
  weekSessionLoaded=false;weekSessionError='';weekSession=null;weekCycle='';weekManual=false;
