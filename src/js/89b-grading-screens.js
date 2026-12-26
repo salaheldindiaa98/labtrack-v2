@@ -678,6 +678,7 @@ function demoBoot() {
     locked: {},
     altLabLimit: 2,
     absenceWarn: 3,
+    templateMode: "official",
     course: { code: "PPC101", name: "Medicinal Plants", sem: "FALL 2025-2026" },
   };
   S.cfg.gr = { ...grDerive(items), cw: { ...grDerive(items).cw, agg: "avgBest2" } };
@@ -692,6 +693,8 @@ function demoBoot() {
   gradeLookupDocs = studs;
   loadedLabs = true;
   loadedStudents = true;
+  studentScope = "lab:" + S.lab;
+  S.gl = S.lab;
   started = 1;
   weekSessionLoaded = true;
   weekSession = { week: 1 };
@@ -753,6 +756,8 @@ function demoBootDefault() {
   gradeLookupDocs = studs;
   loadedLabs = true;
   loadedStudents = true;
+  studentScope = "lab:" + S.lab;
+  S.gl = S.lab;
   started = 1;
   weekSessionLoaded = true;
   weekSession = { week: 1 };

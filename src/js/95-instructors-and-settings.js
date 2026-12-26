@@ -128,7 +128,11 @@ async function exTpl(){await ensureLib('xlsx','jszip','tplOfficial');const c=S.c
    const n=typeof v==='number'?v:(typeof v==='string'&&/^-?\d+(?:\.\d+)?$/.test(v.trim())?+v:NaN);
    if(kind==='number'||!Number.isNaN(n))return '<c'+attrs+'><v>'+String(kind==='number'?+v:n)+'</v></c>';
    const i=sharedIndex(v);return '<c'+attrs+' t="s"><v>'+i+'</v></c>'};
-  const patchCell=(row,ref,v,kind='auto')=>{
+  /* v47: the official sheet's Total Coursework and Total are formulas. Keep the formula and
+   refresh its cached number too, so a viewer that does not recalculate still shows what
+   LabTrack shows (the Total with the sheet's own ROUNDUP). */
+const patchFormulaValue=(row,ref,v)=>{if(v==null||v===''||!Number.isFinite(+v))return row;const re=new RegExp('<c\\b([^>]*\\br="'+xr(ref)+'"[^>]*)>([\\s\\S]*?)<\\/c>');const hit=row.match(re);if(!hit)return row;const body=/<v>[\s\S]*?<\/v>/.test(hit[2])?hit[2].replace(/<v>[\s\S]*?<\/v>/,'<v>'+ +v +'</v>'):hit[2]+'<v>'+ +v +'</v>';return row.replace(re,'<c'+hit[1]+'>'+body+'</c>')};
+const patchCell=(row,ref,v,kind='auto')=>{
    const re=new RegExp('<c\\b([^>]*\\br="'+xr(ref)+'"[^>]*)\\s*\\/>|<c\\b([^>]*\\br="'+xr(ref)+'"[^>]*)>([\\s\\S]*?)<\\/c>');
    const hit=row.match(re);if(!hit)throw new Error('Template cell '+ref+' is missing.');
    return row.replace(re,make(ref,hit[1]||hit[2],v,kind));
@@ -154,7 +158,7 @@ async function exTpl(){await ensureLib('xlsx','jszip','tplOfficial');const c=S.c
     const ch=[['A'+n,s.sn===''||isNaN(+s.sn)?i+1:+s.sn,'auto'],['B'+n,s.sid??'','text'],['C'+n,s.nm??'','text'],
      ['D'+n,val(s,'mid',x),'auto'],['E'+n,val(s,'cw',x),'auto'],['F'+n,val(s,'pr',x),'auto'],['H'+n,val(s,'fin',x),'auto'],
      ['M'+n,s.st&&s.st!=SL[0]?s.st:'','text']];
-    for(const [ref,v,k] of ch)row=patchCell(row,ref,v,k);
+    for(const [ref,v,k] of ch)row=patchCell(row,ref,v,k);row=patchFormulaValue(row,'G'+n,x['cwk']);row=patchFormulaValue(row,'I'+n,x['tot']);
    }else for(const col of ['A','B','C','D','E','F','H','M'])row=patchCell(row,col+n,'');
    return row;
   });
