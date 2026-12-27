@@ -236,7 +236,7 @@ function grAttScreen() {
     table = grAttTable(att, sessions),
     ready = GR_READY.map(
       ([id, name, note]) =>
-        `<button class="grpickrow ${att.readyId === id ? "on" : ""}" onclick="grReady('${id}')"><span class=grpickt><b>${esc(name)}</b><span class=m>${esc(note)}</span></span></button>`,
+        `<button class="grpickrow ${(att.perSession ? "equal" : att.readyId) === id ? "on" : ""}" onclick="grReady('${id}')"><span class=grpickt><b>${esc(name)}</b><span class=m>${esc(note)}</span></span></button>`,
     ).join("");
   return `${grHead("Attendance rule", grFmt(max) + " marks · " + sessions + " sessions")}<div class=grbody>
 <h4>Pick a rule</h4>

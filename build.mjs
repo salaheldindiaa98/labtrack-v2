@@ -5,9 +5,11 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 const root = new URL('.', import.meta.url).pathname;
-/* --preview builds the same app with the new grading screens switched on, into
-   dist/preview, so it can be tried at /preview/ while the live site stays as it is. */
+/* The new grading screens are the live app from 27 Dec 2026 (GRADING_V2 below).
+   --preview still builds the same app into dist/preview, so the preview link that
+   was shared while this was being built keeps working. */
 const PREVIEW = process.argv.includes('--preview');
+const GRADING_V2 = true;
 const src = join(root, 'src'),
   out = join(root, PREVIEW ? 'dist/preview' : 'dist');
 const read = p => readFileSync(p, 'utf8');
@@ -24,7 +26,7 @@ const templates = list(join(src, 'templates'), '.js').map(f => [f, read(join(src
 // 2. A short fingerprint of the content. It changes whenever anything changes,
 //    which makes phones fetch the new version instead of an old saved one.
 const hash = createHash('sha1').update(js).update(css).update(templates.map(t => t[1]).join('')).digest('hex').slice(0, 10);
-const stamp = s => s.replaceAll('__BUILD__', hash).replaceAll('__GRADING_V2__', PREVIEW ? 'true' : 'false');
+const stamp = s => s.replaceAll('__BUILD__', hash).replaceAll('__GRADING_V2__', GRADING_V2 ? 'true' : 'false');
 
 writeFileSync(join(out, 'app.js'), stamp(js));
 writeFileSync(join(out, 'app.css'), css);
@@ -39,4 +41,4 @@ const version = (js.match(/APP_VERSION='([^']+)'/) || [])[1] || '';
 writeFileSync(join(out, 'version.json'), JSON.stringify({ version, build: hash }) + '\n');
 if (!PREVIEW) writeFileSync(join(out, '.nojekyll'), '');
 
-console.log(`Built LabTrack${PREVIEW ? ' PREVIEW' : ''}  build=${hash}  app.js=${(js.length / 1024).toFixed(0)} KB (templates load later)  css=${(css.length / 1024).toFixed(0)} KB`);
+console.log(`Built LabTrack${PREVIEW ? ' (preview copy)' : ''}  build=${hash}  app.js=${(js.length / 1024).toFixed(0)} KB (templates load later)  css=${(css.length / 1024).toFixed(0)} KB`);

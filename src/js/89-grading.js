@@ -205,6 +205,43 @@ function grAttFromItem(i, fallbackMax) {
       formula: "",
     };
   }
+  /* A course set up before these screens keeps the attendance rule it already had,
+     so its marks do not move when the app switches over:
+       ratio (the default items) = attended / sessions x max  -> equal marks per session
+       pen                       = max minus pen per absence  -> a ladder from the top
+       none                      = attendance does not add a grade -> always 0 */
+  if (i && i.t === "att" && i.mode === "none")
+    return {
+      k: i.k,
+      max,
+      basis: "attended",
+      rules: [{ basis: "attended", op: ">=", n: 0, marks: 0 }],
+      elseMarks: 0,
+      formula: "",
+    };
+  if (i && i.t === "att" && i.mode === "pen") {
+    const pen = grNum(i.pen, 1),
+      steps = pen > 0 ? Math.min(12, Math.ceil(max / pen)) : 0,
+      rules = [];
+    for (let k = steps; k >= 0; k--)
+      rules.push({
+        basis: "missed",
+        op: ">=",
+        n: k,
+        marks: Math.max(0, grRound2(max - k * pen)),
+      });
+    return { k: i.k, max, basis: "missed", rules, elseMarks: 0, formula: "" };
+  }
+  if (i && i.t === "att" && (!i.mode || i.mode === "ratio"))
+    return {
+      k: i.k,
+      max,
+      basis: "attended",
+      perSession: true,
+      rules: [],
+      elseMarks: 0,
+      formula: "",
+    };
   return { k: i ? i.k : "att", max, ...grReadyRule("full2", max) };
 }
 
@@ -329,13 +366,15 @@ function grBuildItems(m, old) {
       n: attPrev.n && attPrev.n !== "Attendance" ? attPrev.n : "Attendance",
       t: "att",
       max: grRound2(m.pr.att.max),
-      mode: "bands",
+      mode: m.pr.att.perSession ? "ratio" : "bands",
       bandBasis: m.pr.att.basis === "missed" ? "absent" : "attended",
-      bandRules: m.pr.att.rules.map((r) => ({
-        op: r.op,
-        n: r.n,
-        grade: r.marks,
-      })),
+      bandRules: m.pr.att.perSession
+        ? []
+        : m.pr.att.rules.map((r) => ({
+            op: r.op,
+            n: r.n,
+            grade: r.marks,
+          })),
     });
     if (m.pr.portfolio.max > 0)
       put(typed(m.pr.portfolio.k, "Portfolio", m.pr.portfolio.max));
@@ -466,7 +505,7 @@ function grAttEval(s, att, opt) {
   if (att.perSession) {
     const per = grRound2(att.max / sessions);
     return {
-      value: grRound2(attended * per),
+      value: grRound2((attended / sessions) * att.max),
       line: null,
       lines: [],
       basis,
@@ -560,6 +599,10 @@ function grCalc(s, opt) {
       qa = grAggregate(quizzes, m.cw.agg, m.cw.custom, m.cw.quizPart),
       projM = m.cw.project.max > 0 ? grMarkOf(g, m.cw.project.k) : { v: 0, entered: true },
       proj = projM.entered ? Math.min(projM.v, m.cw.project.max) : null;
+    /* the typed parts keep their own number too, so sorting or any screen that asks
+       for one item still gets the mark somebody typed */
+    for (const q of quizzes) put(q.k, q.entered ? q.v : null);
+    put(m.cw.project.k, projM.entered ? projM.v : null);
     if (qa.value != null && proj != null) cw = grRound2(qa.value + proj);
     cwDet = {
       ...cwDet,
@@ -600,6 +643,7 @@ function grCalc(s, opt) {
         ...grMarkOf(g, e.k),
       })),
       ea = grAggregate(exams, m.pr.examAgg === "sum" ? "sumAll" : "avgAll", null, m.pr.examPart);
+    for (const e of exams) put(e.k, e.entered ? e.v : null);
     if (att.value != null && pf != null && ea.value != null)
       pr = grRound2(att.value + pf + ea.value);
     prDet = {
@@ -646,8 +690,59 @@ function grCalc(s, opt) {
     raw: tot,
   };
   out.det.m = m;
+  grExtraVals(s, m, out);
   if (s._ && !opt) gradeCalcCache.set(s._, out);
   return out;
+}
+
+/* Marks in a course that was set up the old way: an item no screen owns (an old
+   "best 2 of the exams", an old total) keeps the number the old calculation gave it,
+   so a column never goes blank on the switch-over. Items the screens do own are read
+   from the new calculation, so the two can never disagree. */
+function grExtraVals(s, m, out) {
+  const it = grItems(),
+    g = s.g || {},
+    memo = {};
+  const v = (k) => {
+    if (out.vals[k] != null) return out.vals[k];
+    if (k in memo) return memo[k];
+    const i = it.find((x) => x.k === k);
+    memo[k] = null;
+    if (!i) return null;
+    let r = null;
+    if (i.t === "in") {
+      const q = g[k];
+      r = q === "Abs" ? 0 : q === undefined || q === "" || isNaN(+q) ? null : +q;
+    } else if (i.t === "att") {
+      r = grAttEval(s, grAttFromItem(i, grNum(i.max, 0) || 10)).value;
+    } else if (i.t === "grp") {
+      let xs = (i.src || [])
+        .map(v)
+        .filter((x) => x != null)
+        .sort((a, b) => b - a);
+      if (xs.length) {
+        const pr = i.preset || "custom";
+        if (pr === "highest") r = xs[0];
+        else if (pr === "highest_half") r = xs[0] / 2;
+        else if (pr === "avg_all") r = xs.reduce((a, b) => a + b, 0) / xs.length;
+        else if (pr === "avg_high2")
+          r = xs.slice(0, 2).reduce((a, b) => a + b, 0) / Math.min(2, xs.length);
+        else if (pr === "sum_high2") r = xs.slice(0, 2).reduce((a, b) => a + b, 0);
+        else if (pr === "sum_all") r = xs.reduce((a, b) => a + b, 0);
+        else {
+          if (i.top > 0) xs = xs.slice(0, i.top);
+          r = xs.reduce((a, b) => a + b, 0);
+          if (i.agg === "avg") r /= xs.length;
+        }
+        r *= Number.isFinite(+i.mul) ? +i.mul : 1;
+      }
+    } else if (i.t === "sum") {
+      r = (i.src || []).reduce((a, k2) => a + (v(k2) || 0), 0);
+    }
+    memo[k] = r == null ? null : grRound2(r);
+    return memo[k];
+  };
+  for (const k of m.extra || []) out.vals[k] = v(k);
 }
 
 /* the one-line summaries on the grading list */

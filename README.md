@@ -45,6 +45,11 @@ only Node, which GitHub provides.
 - `src/js/NN-name.js` feature files, joined in number order by `build.mjs`.
 - `src/config.js` your Firebase config. `src/sw.js` offline helper.
 - `node tools/check.mjs` builds and checks the code (optional on a computer).
+- `node build.mjs` builds the live app (the new grading screens are on since 27 Dec 2026).
+- `node build.mjs --preview` builds the same app into `dist/preview`, so the old preview link
+  still opens. `?demo=1` on any build runs sample data with no database; `?demo=default` runs a
+  course set up the old way, to check that its marks still come out the same.
+- Going back to the app as it was before 27 Dec 2026: `git revert <the switch-over commit>`.
 
 ## Good to know
 - Your old site and this one share the same GitHub address, so this app saves its config under
